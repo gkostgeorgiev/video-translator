@@ -6,7 +6,7 @@ test("the default command and --help describe the current scope", () => {
   for (const args of [[], ["--help"]]) {
     const result = runCli(args);
     assert.equal(result.exitCode, 0);
-    assert.match(result.output, /video processing is not implemented/i);
+    assert.match(result.output, /video processing via CLI is not implemented/i);
     assert.match(result.output, /usage:/i);
   }
 });

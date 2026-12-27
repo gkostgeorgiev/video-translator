@@ -8,10 +8,20 @@ must remain unchanged, including its aspect ratio.
 
 ## Status
 
-Phase 0 only: TypeScript tooling, a help-only CLI, and baseline tests. Media
-inspection, audio extraction, transcription, translation, subtitles, and
-rendering are **not implemented**. Supplying a video to the CLI is not supported.
-Phase 1 was deferred to keep this first change focused on the foundation.
+Phase 1 is in progress: a media adapter detects FFmpeg/FFprobe, inspects local
+videos, and extracts an audio stream to a temporary WAV. The CLI remains
+help-only and cannot yet process a video. Transcription, translation, subtitles,
+and rendering are **not implemented**.
+
+The adapter exposes `detectTools`, `inspectMedia`, and `withExtractedAudio`
+through `createMediaAdapter` in [src/media/media.ts](src/media/media.ts).
+Inspection returns typed duration, video properties, and audio streams.
+Extraction validates the selected stream and creates a 16 kHz, mono, 16-bit
+PCM WAV in a uniquely created temporary directory. The supplied async callback can use
+the WAV only until it returns; cleanup also runs on errors and cancellation.
+Cleanup errors are reported, including alongside any original error. An
+optional `AbortSignal` can cancel subprocesses and is passed to the callback,
+which is responsible for respecting it during its own work.
 
 ## Prerequisites and commands
 
@@ -43,7 +53,7 @@ Keep media, generated files, private transcripts, models, secrets and caches
 out of Git. `.gitignore` is a safeguard, not a guarantee: review `git status`
 before every commit and keep private material in ignored directories.
 
-FFmpeg/FFprobe are planned for media handling. Transformers.js with a quantised,
+FFmpeg/FFprobe are used for media handling. Transformers.js with a quantised,
 CPU-capable local Whisper model is the initial transcription candidate. Ollama's
 local HTTP API with Qwen3 4B is the initial translation candidate; its exact tag,
 licence, hardware fit and Bulgarian quality must be verified later. Transcription
@@ -53,8 +63,8 @@ No AI models are downloaded or Ollama installed by this scaffold.
 
 ## Roadmap
 
-0. Repository foundation and TypeScript tooling (this change).
-1. FFmpeg detection, media inspection, and audio extraction.
+0. Repository foundation and TypeScript tooling (complete).
+1. FFmpeg detection, media inspection, and audio extraction (in progress).
 2. Local Transformers.js/Whisper English transcription and benchmarking.
 3. Ollama setup and local English-to-Bulgarian translation.
 4. Subtitle segmentation, SRT generation, and validation.

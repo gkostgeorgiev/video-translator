@@ -1,6 +1,6 @@
 const help = `Video Translator
 
-Status: project foundation only; video processing is not implemented yet.
+Status: media adapter available; video processing via CLI is not implemented yet.
 
 Usage: video-translator [--help]
 `;

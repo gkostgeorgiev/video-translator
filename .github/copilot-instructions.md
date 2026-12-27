@@ -29,9 +29,17 @@ segmentation, SRT and validation; 5 burned-in MP4; 6 end-to-end CLI;
 7 quality, correction, caching and performance. Long videos, other languages,
 MKV tracks, GPU optimisation and GUI are later possibilities.
 
+Current progress: Phase 0 is complete and Phase 1 is in progress. The media
+adapter detects FFmpeg/FFprobe, inspects local video metadata and audio streams,
+and extracts a validated temporary 16 kHz mono 16-bit PCM WAV for use within a
+callback. The adapter cleans up and supports subprocess cancellation; callbacks
+must cooperate with cancellation. The CLI remains
+help-only; transcription, translation, subtitles, and rendering are not
+implemented. See README.md and SETUP.md for current usage and smoke testing.
+
 Keep changes focused, validate untrusted data, avoid `any`, separate domain logic
 from CLI/process adapters, handle asynchronous failures, minimise dependencies,
-and test behavior and error paths. For future media processes use `spawn` with
+and test behavior and error paths. For media processes use `spawn` with
 argument arrays and `shell: false`, support Windows paths with spaces and Cyrillic,
 handle missing tools, process errors, non-zero exits, cancellation, collisions and
 cleanup, and preserve sources. Mock process tests and document real Windows smoke
