@@ -1,6 +1,7 @@
-import { open, stat, writeFile } from "node:fs/promises";
+import { stat, writeFile } from "node:fs/promises";
 import { extname, join, parse, resolve } from "node:path";
-import { subtitleDurationMilliseconds, validateSrt } from "../subtitles/srt.js";
+import { cueLayoutWarnings } from "../subtitles/quality.js";
+import { parseSrt, subtitleDurationMilliseconds } from "../subtitles/srt.js";
 import { createMediaAdapter } from "./media.js";
 import { assertNewOutput, publishNewFile } from "./output.js";
 import {
@@ -8,61 +9,16 @@ import {
   throwIfAborted,
   type ProcessRunner,
 } from "./process.js";
+import { readUtf8File } from "./read-utf8.js";
 import type { MediaMetadata } from "./types.js";
 
 const subtitleSizeLimit = 4 * 1024 * 1024;
 
-async function readSubtitles(
+export async function readSubtitles(
   path: string,
   signal?: AbortSignal,
 ): Promise<string> {
-  const file = await open(path, "r");
-  let outcome: { ok: true; text: string } | { ok: false; error: unknown };
-  try {
-    const info = await file.stat();
-    if (!info.isFile())
-      throw new Error("Subtitle input must be a regular file");
-    if (info.size > subtitleSizeLimit)
-      throw new Error("Subtitle file is too large");
-    const chunks: Buffer[] = [];
-    const buffer = Buffer.alloc(65536);
-    let size = 0;
-    while (true) {
-      throwIfAborted(signal);
-      const { bytesRead } = await file.read(buffer, 0, buffer.length, null);
-      if (bytesRead === 0) break;
-      size += bytesRead;
-      if (size > subtitleSizeLimit)
-        throw new Error("Subtitle file is too large");
-      chunks.push(Buffer.from(buffer.subarray(0, bytesRead)));
-    }
-    throwIfAborted(signal);
-    let text: string;
-    try {
-      text = new TextDecoder("utf-8", { fatal: true }).decode(
-        Buffer.concat(chunks),
-      );
-    } catch (error) {
-      throw new Error("Subtitle file must be valid UTF-8", { cause: error });
-    }
-    outcome = { ok: true, text };
-  } catch (error) {
-    outcome = { ok: false, error };
-  }
-  try {
-    await file.close();
-  } catch (error) {
-    if (!outcome.ok) {
-      throw new AggregateError(
-        [outcome.error, error],
-        "Reading and closing subtitle file failed",
-        { cause: error },
-      );
-    }
-    throw error;
-  }
-  if (!outcome.ok) throw outcome.error;
-  return outcome.text;
+  return readUtf8File(path, "Subtitle", subtitleSizeLimit, signal);
 }
 
 function quarterTurns(video: MediaMetadata["video"]): number {
@@ -165,6 +121,7 @@ export async function renderSubtitledVideo(
   dependencies: {
     run?: ProcessRunner;
     removeTempDirectory?: (path: string) => Promise<void>;
+    onWarning?: (warning: string) => void;
   } = {},
 ): Promise<{ outputPath: string }> {
   throwIfAborted(signal);
@@ -191,7 +148,19 @@ export async function renderSubtitledVideo(
   const source = await media.inspectMedia(input, signal);
   validateRenderableVideo(source);
   const srt = await readSubtitles(subtitle, signal);
-  validateSrt(srt, subtitleDurationMilliseconds(source.durationSeconds));
+  const cues = parseSrt(
+    srt,
+    subtitleDurationMilliseconds(source.durationSeconds),
+    {
+      allowExtendedLayout: true,
+    },
+  );
+  for (const [index, cue] of cues.entries()) {
+    for (const warning of cueLayoutWarnings(cue, index + 1)) {
+      dependencies.onWarning?.(warning);
+    }
+  }
+  throwIfAborted(signal);
   await publishNewFile(
     output,
     "render.mp4",

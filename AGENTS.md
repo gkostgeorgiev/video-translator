@@ -20,9 +20,8 @@ GPU use. Use strict TypeScript, npm, ESM/NodeNext, and FFmpeg/FFprobe. The initi
 transcription candidate is quantised CPU-capable Transformers.js/Whisper; the
 translation provider uses Ollama's local HTTP API with TranslateGemma 4B by
 default and Qwen3 4B as an option, subject to verification of hardware fit and
-Bulgarian quality. Keep both
-behind replaceable provider interfaces. Do not install Ollama or download models
-in the foundation phase.
+Bulgarian quality. Keep both behind replaceable provider interfaces. Do not
+install Ollama or download models in the foundation phase.
 
 Phases: 0 foundation; 1 FFmpeg detection, inspection and audio extraction;
 2 local transcription and benchmarking; 3 Ollama and translation; 4 subtitle
@@ -40,11 +39,17 @@ benchmark exercises both stages. Phase 4 is complete: a separate command
 generates validated UTF-8 Bulgarian SRT with estimated split timings. Phase 5
 is complete: a separate command burns an existing SRT into a new MP4, keeping
 all audio tracks as AAC. Phase 6 is complete: the main CLI orchestrates
-transcription, translation, SRT generation and rendering locally. Quality,
-correction, caching and performance remain for Phase 7. Model
-downloads are explicit; inference stays local. Callbacks must cooperate with
-cancellation; native Whisper inference cannot be interrupted mid-call. See
-README.md and SETUP.md for usage, quality limitations and smoke testing.
+transcription, translation, SRT generation and rendering locally. Phase 7 is
+in progress: optional review and opt-in local SRT caching, quality warnings
+and processing timings are implemented. Generated cues use at most two lines
+of 42 Unicode code points; edited SRTs may have extra or longer lines and
+surrounding spaces, with layout warnings rather than errors. Edited cues still
+require valid text and sequential, non-overlapping timings within the video.
+Translation quality, timing and performance need further review on
+representative clips. Model downloads are explicit; inference stays local.
+Callbacks must cooperate with cancellation; native Whisper inference cannot be
+interrupted mid-call. See README.md and SETUP.md for usage, quality limitations
+and smoke testing.
 
 Keep changes focused, validate untrusted data, avoid `any`, separate domain logic
 from CLI/process adapters, handle asynchronous failures, minimise dependencies,

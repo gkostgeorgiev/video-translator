@@ -89,6 +89,16 @@ function validateLocalModel(response: unknown, model: OllamaModel): void {
   }
 }
 
+export async function localModelMetadata(
+  model: OllamaModel,
+  signal?: AbortSignal,
+): Promise<unknown> {
+  const metadata = await createOllamaRequest()("/api/show", { model }, signal);
+  throwIfAborted(signal);
+  validateLocalModel(metadata, model);
+  return metadata;
+}
+
 function responseContent(response: unknown, model: OllamaModel): string {
   if (
     !isRecord(response) ||

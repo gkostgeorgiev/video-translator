@@ -11,8 +11,9 @@ must remain unchanged, including its aspect ratio.
 Phases 2-6 are functionally complete for the current MVP: the CPU Whisper
 provider transcribes English locally, an Ollama provider translates timestamped
 segments to Bulgarian, and the CLI generates a validated SRT and a new MP4
-with burned-in subtitles. Quality, correction, caching and performance remain
-for Phase 7; translations and estimated timings still need human review.
+with burned-in subtitles. Phase 7 is in progress: optional review and caching,
+quality warnings and processing timings are available. Translations and
+estimated timings still need human review.
 
 The adapter exposes `detectTools`, `inspectMedia`, and `withExtractedAudio`
 through `createMediaAdapter` in [src/media/media.ts](src/media/media.ts).
@@ -63,8 +64,30 @@ The SRT is saved before rendering. If rendering fails or is cancelled, the
 command reports its path and retains it; use the separate `subtitles:render`
 command below to retry without retranscribing. Review the SRT and video:
 translation and estimated timings can be wrong. To edit subtitles before
-burning them in, use the separate generation and rendering commands instead.
+burning them in, use `--review` or the separate generation and rendering commands.
 See [SETUP.md](SETUP.md) for a Git Bash smoke test and prerequisites.
+
+### Review and reuse subtitles
+
+Add `--review` to pause after SRT generation. Edit the printed SRT path in
+your preferred editor, save as UTF-8, and press Enter to validate and render;
+enter `q` to cancel. Invalid SRT edits are reported so you can correct them
+and try again. Extra lines, long lines, and surrounding spaces are accepted;
+layout and readability suggestions are warnings, not errors. The SRT remains
+available if you cancel.
+
+Add `--cache` to opt in to retaining generated SRT text and warnings in
+`.cache/video-translator` under the current working directory. Repeated runs
+can reuse them without transcription or translation when the video, models and
+pipeline inputs match; choose new output paths because existing files are not
+overwritten. The cache contains private text in plaintext, has no automatic
+expiry, and requires local FFmpeg, Whisper files and Ollama to validate a hit.
+An edited SRT does not update the cached original. Delete that cache directory
+when no longer needed, and keep it out of Git.
+
+The CLI reports processing times and flags some potentially untranslated
+segments and readability issues. These are review aids, not measurements or
+guarantees of translation accuracy. Cache fingerprinting also takes time.
 
 ## Local transcription benchmark
 
@@ -133,9 +156,12 @@ the `libx264` and AAC encoders. Video is CPU-encoded as H.264/yuv420p; all
 audio tracks are re-encoded as AAC. Other input streams are not copied.
 
 The SRT must be valid UTF-8 (a BOM is accepted), with sequential non-overlapping
-cues inside the video duration and at most two lines of 42 Unicode code points.
-Dimensions must be even. Right-angle rotation and non-square pixels are
-handled; unsupported display transforms are rejected rather than resized.
+cues inside the video duration, nonempty text and no invalid control characters.
+Edited cues can have more than two lines or longer than 42 Unicode code points
+per line; these produce readability warnings. Surrounding whitespace is allowed
+and the original file is not rewritten. Dimensions must be even. Right-angle
+rotation and non-square pixels are handled; unsupported display transforms are
+rejected rather than resized.
 HDR tone mapping is not provided. Review the rendered result in a player,
 including its subtitles and audio tracks. See [SETUP.md](SETUP.md) for a
 Windows smoke test and further limitations.
@@ -168,7 +194,7 @@ Model downloads and Ollama installation are explicit user actions.
 4. Subtitle segmentation, SRT generation, and validation (complete).
 5. Burn subtitles into a shareable MP4 (complete).
 6. End-to-end CLI (complete).
-7. Translation quality, correction, caching, and performance.
+7. Translation quality, correction, caching, and performance (in progress).
 
 Longer videos, additional languages, MKV subtitle tracks, GPU optimisation and
 a GUI are later possibilities, not MVP features.

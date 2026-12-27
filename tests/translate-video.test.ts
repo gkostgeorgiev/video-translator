@@ -123,14 +123,75 @@ test("orchestrates subtitle generation and rendering with actual publication", a
       "segmenting",
       "subtitles-ready",
       "rendering",
+      "timings",
     ],
   );
+  const timing = events.find((event) => event.stage === "timings");
+  assert.ok(timing && timing.stage === "timings");
+  assert.ok(timing.subtitleSeconds >= 0);
+  assert.ok(timing.renderSeconds >= 0);
+  assert.ok(timing.totalSeconds >= timing.renderSeconds);
   assert.equal(
     (await readdir(f.directory)).some((name) =>
       name.startsWith(".video-translator-"),
     ),
     false,
   );
+});
+
+test("optional review runs after subtitle publication and before rendering", async (t) => {
+  const f = await fixture(t);
+  const calls: string[] = [];
+  await translateVideo(f.video, { review: true, cache: true }, undefined, {
+    checkMedia: async () => {},
+    generate: async (_video, options) => {
+      assert.equal(options?.cache, true);
+      await writeFile(f.srt, "draft");
+      calls.push("generate");
+      return { outputPath: f.srt, cueCount: 1, warnings: [] };
+    },
+    review: async (_video, path) => {
+      assert.equal(await readFile(path, "utf8"), "draft");
+      await writeFile(path, "corrected");
+      calls.push("review");
+    },
+    render: async (_video, path) => {
+      assert.equal(await readFile(path, "utf8"), "corrected");
+      calls.push("render");
+      return { outputPath: f.output };
+    },
+  });
+  assert.deepEqual(calls, ["generate", "review", "render"]);
+  await assert.rejects(
+    translateVideo(f.video, { review: true }),
+    /review handler/,
+  );
+});
+
+test("cancelling review retains the subtitles and does not render", async (t) => {
+  const f = await fixture(t);
+  let rendered = false;
+  await assert.rejects(
+    translateVideo(f.video, { review: true }, undefined, {
+      checkMedia: async () => {},
+      generate: async () => {
+        await writeFile(f.srt, "saved subtitles");
+        return { outputPath: f.srt, cueCount: 1, warnings: [] };
+      },
+      review: async () => {
+        const error = new Error("cancelled");
+        error.name = "AbortError";
+        throw error;
+      },
+      render: async () => {
+        rendered = true;
+        return { outputPath: f.output };
+      },
+    }),
+    { name: "AbortError", message: new RegExp("Subtitles were saved") },
+  );
+  assert.equal(rendered, false);
+  assert.equal(await readFile(f.srt, "utf8"), "saved subtitles");
 });
 
 test("checks both output collisions before expensive work", async (t) => {

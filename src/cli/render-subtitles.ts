@@ -38,6 +38,7 @@ try {
       subtitles,
       { outputPath: output },
       controller.signal,
+      { onWarning: (warning) => console.error(`Warning: ${warning}`) },
     );
     process.stdout.write(`Wrote subtitled video to ${result.outputPath}\n`);
   }

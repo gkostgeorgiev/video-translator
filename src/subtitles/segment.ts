@@ -1,4 +1,5 @@
 import type { TranslatedTranscript } from "../translation/types.js";
+import { cueReadabilityWarnings } from "./quality.js";
 import {
   characterCount,
   hasInvalidSubtitleCharacters,
@@ -303,21 +304,10 @@ export function segmentSubtitles(
           `Segment ${first.segment + 1} is too short to split into subtitle cues`,
         );
       }
-      cues.push({ startMs: cueStart, endMs: cueEnd, lines });
+      const cue = { startMs: cueStart, endMs: cueEnd, lines };
+      cues.push(cue);
       const cueNumber = cues.length;
-      const displayMs = cueEnd - cueStart;
-      if (displayMs < 1_000 || displayMs > targetDurationMs) {
-        warnings.push(
-          `Cue ${cueNumber} has a display duration outside 1–7 seconds.`,
-        );
-      }
-      const characters = lines.reduce(
-        (sum, line) => sum + characterCount(line),
-        0,
-      );
-      if ((characters * 1_000) / displayMs > 20) {
-        warnings.push(`Cue ${cueNumber} exceeds 20 characters per second.`);
-      }
+      warnings.push(...cueReadabilityWarnings(cue, cueNumber));
       previousEnd = cueEnd;
     }
     for (const index of splitSegments) {

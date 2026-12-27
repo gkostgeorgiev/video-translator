@@ -80,6 +80,7 @@ function runner(
     rotation?: boolean;
     sourceProbe?: string;
     outputProbe?: string;
+    expectedSrt?: string;
     onRender?: (args: string[], directory: string) => Promise<void>;
   } = {},
 ): ProcessRunner {
@@ -97,7 +98,10 @@ function runner(
     assert.equal(command, "ffmpeg");
     const directory = processOptions?.cwd;
     assert.ok(directory);
-    assert.equal(await readFile(join(directory, "subtitles.srt"), "utf8"), srt);
+    assert.equal(
+      await readFile(join(directory, "subtitles.srt"), "utf8"),
+      options.expectedSrt ?? srt,
+    );
     assert.ok(args.includes(video));
     assert.ok(args.includes("0:a?"));
     assert.equal(
@@ -131,6 +135,28 @@ test("renders validated subtitles and all audio tracks without modifying inputs"
     (await readdir(f.directory)).sort(),
     ["готово.mp4", "видео O'Brien.mp4", "субтитри O'Brien.srt"].sort(),
   );
+});
+
+test("renders edited extended layouts unchanged and reports readability warnings", async (t) => {
+  const f = await fixture(t);
+  const edited = `1\n00:00:00,400 --> 00:00:02,400\n  ${"а".repeat(43)}  \nВтори ред\nТрети ред\n\n`;
+  await writeFile(f.subtitles, edited, "utf8");
+  const warnings: string[] = [];
+  await renderSubtitledVideo(
+    f.video,
+    f.subtitles,
+    { outputPath: f.output },
+    undefined,
+    {
+      run: runner(f.video, { expectedSrt: edited }),
+      onWarning: (warning) => warnings.push(warning),
+    },
+  );
+  assert.match(warnings.join("\n"), /Cue 1 has 3 lines/);
+  assert.match(warnings.join("\n"), /line 1 has 43 characters/);
+  assert.equal(await readFile(f.subtitles, "utf8"), edited);
+  assert.equal(await readFile(f.video, "utf8"), "original video");
+  assert.equal(await readFile(f.output, "utf8"), "rendered video");
 });
 
 test("rejects unsupported dimensions and display transforms before rendering", async (t) => {
@@ -211,6 +237,10 @@ test("rejects malformed or non-UTF-8 subtitles before rendering", async (t) => {
     Buffer.from([0xff]),
     Buffer.from("invalid SRT"),
     Buffer.from("1\n00:00:00,000 --> 00:00:04,000\nLate\n"),
+    Buffer.from("1\n00:00:00,000 --> 00:00:02,000\nBad\u0000text\n"),
+    Buffer.from(
+      "1\n00:00:00,000 --> 00:00:02,000\nFirst\n\n2\n00:00:01,000 --> 00:00:03,000\nSecond\n",
+    ),
   ]) {
     await writeFile(f.subtitles, content);
     let rendered = false;

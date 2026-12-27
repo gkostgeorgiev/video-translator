@@ -7,7 +7,7 @@ import { test, type TestContext } from "node:test";
 import { fileURLToPath } from "node:url";
 import { generateSubtitles } from "../src/subtitles/generate.js";
 import { segmentSubtitles } from "../src/subtitles/segment.js";
-import { formatSrt, validateSrt } from "../src/subtitles/srt.js";
+import { formatSrt, parseSrt, validateSrt } from "../src/subtitles/srt.js";
 import type { TranslatedTranscript } from "../src/translation/types.js";
 import type { TranslationBenchmark } from "../src/translation/benchmark.js";
 
@@ -291,10 +291,31 @@ test("rejects invalid SRT numbering, timing, layout, controls and out-of-bounds 
     "1\n00:00:00,000 --> 00:00:02,001\nТекст\n",
     `1\n00:00:00,000 --> 00:00:01,000\n${"а".repeat(43)}\n`,
     "1\n00:00:00,000 --> 00:00:01,000\nЕдно\nДве\nТри\n",
+    "1\n00:00:00,000 --> 00:00:01,000\nТекст \n",
     "1\n00:00:00,000 --> 00:00:01,000\nлош\u0000текст\n",
     "1\n00:00:00,000 --> 00:00:01,000\nЕдно\n\n2\n00:00:00,500 --> 00:00:01,500\nДве\n",
   ];
   for (const srt of invalid) assert.throws(() => validateSrt(srt, 2_000));
+});
+
+test("edited SRT layout is optional without relaxing timing or text safety", () => {
+  const edited = `1\n00:00:00,000 --> 00:00:01,000\n ${"а".repeat(43)} \nВтори\nТрети\n`;
+  assert.throws(() => parseSrt(edited, 2_000));
+  assert.deepEqual(
+    parseSrt(edited, 2_000, { allowExtendedLayout: true })[0]?.lines,
+    [` ${"а".repeat(43)} `, "Втори", "Трети"],
+  );
+  const options = { allowExtendedLayout: true };
+  for (const invalid of [
+    "2\n00:00:00,000 --> 00:00:01,000\nText\n",
+    "1\n00:00:61,000 --> 00:01:02,000\nText\n",
+    "1\n00:00:00,000 --> 00:00:02,001\nText\n",
+    "1\n00:00:00,000 --> 00:00:01,000\n \t \n",
+    "1\n00:00:00,000 --> 00:00:01,000\nBad\u0000text\n",
+    "1\n00:00:00,000 --> 00:00:01,000\nFirst\n\n2\n00:00:00,500 --> 00:00:01,500\nSecond\n",
+  ]) {
+    assert.throws(() => parseSrt(invalid, 2_000, options));
+  }
 });
 
 async function directory(t: TestContext): Promise<string> {
@@ -353,6 +374,23 @@ test("generates UTF-8 SRT beside a Cyrillic source without changing it", async (
     (await readdir(dir)).sort(),
     ["пример с интервали.bg.srt", "пример с интервали.mp4"].sort(),
   );
+});
+
+test("warns when a translated segment may still be English", async (t) => {
+  const dir = await directory(t);
+  const result = await generateSubtitles(
+    join(dir, "source.mp4"),
+    {},
+    undefined,
+    {
+      async translate() {
+        const value = benchmark();
+        value.translation.segments[0]!.translatedText = "Hello friend";
+        return value;
+      },
+    },
+  );
+  assert.match(result.warnings.join("\n"), /may need translation review/);
 });
 
 test("never overwrites existing output, including a file created during translation", async (t) => {

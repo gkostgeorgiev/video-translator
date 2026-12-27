@@ -334,11 +334,14 @@ are required; no resize is performed. Square and non-square pixels and
 right-angle rotation are supported, but mirrored, scaled or otherwise
 nonstandard display matrices are rejected. HDR tone mapping is not implemented;
 check colour and compatibility on the intended player. The SRT must have
-sequential, non-overlapping cues within the video duration, at most two lines
-of 42 Unicode code points, and valid UTF-8 (optionally with BOM). It is limited
-to 4 MiB. A failed render is not published; cleanup errors are reported. Press
-Ctrl+C to cancel. A cleanup error after publication reports that the output
-already exists, so inspect it before trying again.
+sequential, non-overlapping cues within the video duration, nonempty text, no
+invalid control characters, and valid UTF-8 (optionally with BOM). It is limited
+to 4 MiB. Edited cues can have extra lines, long lines, and surrounding spaces;
+more than two lines or 42 Unicode code points per line produce warnings rather
+than errors. The input SRT is not rewritten. A failed render is not published;
+cleanup errors are reported. Press Ctrl+C to cancel. A cleanup error after
+publication reports that the output already exists, so inspect it before trying
+again.
 
 ## End-to-end Git Bash smoke test
 
@@ -381,9 +384,9 @@ AFTER=$(sha256sum "$VIDEO" | awk '{print $1}')
 test "$BEFORE" = "$AFTER" && echo 'Original unchanged' || echo 'WARNING: original changed'
 ```
 
-The command renders immediately after generating the SRT; it does not pause
-for review. To edit before rendering, use the separate commands described
-above. Output paths can be selected with `--output` and `--subtitles`, and
+The command above renders immediately after generating the SRT. To edit
+before rendering, use `--review` or the separate commands described above.
+Output paths can be selected with `--output` and `--subtitles`, and
 `--model qwen3:4b` selects the optional model. Neither output is overwritten.
 Rendering constraints from the previous section also apply.
 
@@ -398,3 +401,39 @@ npm run subtitles:render -- "$(cygpath -w "$VIDEO")" "$(cygpath -w "$SRT")" --ou
 If a cleanup failure reports that the MP4 was already written, inspect it
 before choosing a different destination for any retry. Press Ctrl+C to
 request cancellation; native Whisper inference cannot be interrupted mid-call.
+
+### Optional review and cache
+
+To review the generated SRT before rendering, add `--review` to the main
+command. Once the SRT path is printed, edit and save that file in your
+preferred editor, then return to the same Git Bash window and press Enter.
+The application validates the edits and reports readability warnings; if
+validation fails, correct the file and press Enter again. Enter `q` to cancel.
+Extra lines, long lines, and surrounding spaces are accepted; layout and
+readability warnings do not prevent rendering. The generated SRT is retained on
+cancellation or failure.
+
+To reuse generated subtitles in later runs, add `--cache`. It stores the
+generated SRT text and warnings as plaintext in `.cache/video-translator`
+under the current working directory. This is opt-in and has no automatic
+expiry; delete that specific directory when its contents are no longer
+needed. Treat it as private, and never commit it. The standalone
+`subtitles:generate` command also accepts `--cache`.
+
+The cache fingerprints the source video, local Whisper files, selected Ollama
+model metadata, FFmpeg/FFprobe, runtime and pipeline code. It requires the
+local tools and model to be available even on a hit. A changed input or model
+produces a miss; a malformed cache entry is reported as an error. When
+retrying with a cached result, choose new SRT and MP4 paths because outputs
+are not overwritten. Editing an SRT does not alter its cached original.
+
+For example, after choosing new, non-existing output paths:
+
+```bash
+npm run dev -- "$(cygpath -w "$VIDEO")" --cache --review --subtitles "$(cygpath -w "$SRT")" --output "$(cygpath -w "$OUTPUT")"
+```
+
+The command reports elapsed subtitle-generation, render and total times; total
+includes any time spent reviewing. Warnings for fast or unusually timed cues
+and text without Cyrillic characters are heuristics, not accuracy scores.
+Compare the final video against the original speech.

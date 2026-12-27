@@ -19,11 +19,34 @@ test("invalid arguments fail before starting translation", async () => {
     ["clip.mp4", "--output"],
     ["clip.mp4", "--model", "unknown"],
     ["clip.mp4", "--subtitles", "a.srt", "--subtitles", "b.srt"],
+    ["clip.mp4", "--cache", "--cache"],
+    ["clip.mp4", "--review", "--review"],
   ]) {
     const result = await runCli(args);
     assert.equal(result.exitCode, 1);
     assert.match(result.output, /invalid arguments/i);
   }
+});
+
+test("main CLI forwards opt-in cache and review flags", async () => {
+  const review = async () => {};
+  const result = await runCli(["clip.mp4", "--cache", "--review"], undefined, {
+    report: () => {},
+    review,
+    translate: async (_video, options, _signal, dependencies) => {
+      assert.equal(options?.cache, true);
+      assert.equal(options?.review, true);
+      assert.equal(dependencies?.review, review);
+      dependencies?.onProgress?.({ stage: "cache-hit" });
+      return {
+        outputPath: "out.mp4",
+        subtitlePath: "out.srt",
+        cueCount: 1,
+        warnings: [],
+      };
+    },
+  });
+  assert.equal(result.exitCode, 0);
 });
 
 test("main CLI forwards paths and model and reports progress and warnings", async () => {

@@ -1,11 +1,12 @@
 import { generateSubtitles } from "../subtitles/generate.js";
 import { isOllamaModel, type OllamaModel } from "../translation/ollama.js";
 
-const usage = `Usage: npm run subtitles:generate -- <video> [--output <file.srt>] [--model translategemma:4b|qwen3:4b]
+const usage = `Usage: npm run subtitles:generate -- <video> [--output <file.srt>] [--model translategemma:4b|qwen3:4b] [--cache]
 
 Transcribes local English speech and writes Bulgarian subtitles as UTF-8 SRT.
 The default output is <video name>.bg.srt beside the input; existing files are not overwritten.
 Split cue timings are estimates and must be reviewed.
+--cache stores private subtitle results locally for reuse.
 `;
 
 const controller = new AbortController();
@@ -25,9 +26,14 @@ try {
     if (!video || video.startsWith("--")) throw new Error(usage);
     let outputPath: string | undefined;
     let model: OllamaModel | undefined;
-    for (let index = 1; index < args.length; index += 2) {
+    let cache = false;
+    for (let index = 1; index < args.length; index++) {
       const option = args[index];
-      const value = args[index + 1];
+      if (option === "--cache" && !cache) {
+        cache = true;
+        continue;
+      }
+      const value = args[++index];
       if (!value || value.startsWith("--")) throw new Error(usage);
       if (option === "--output" && outputPath === undefined) {
         outputPath = value;
@@ -43,8 +49,18 @@ try {
     }
     const result = await generateSubtitles(
       video,
-      { outputPath, model },
+      { outputPath, model, cache },
       controller.signal,
+      {
+        onStage: (stage) => {
+          if (stage === "checking-cache")
+            console.error("Checking the optional local subtitle cache...");
+          if (stage === "cache-hit")
+            console.error(
+              "Reusing cached subtitles; transcription and translation were skipped.",
+            );
+        },
+      },
     );
     process.stdout.write(
       `Wrote ${result.cueCount} subtitle cues to ${result.outputPath}\n`,

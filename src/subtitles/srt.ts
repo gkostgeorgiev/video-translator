@@ -3,6 +3,8 @@ import type { SubtitleCue } from "./types.js";
 export const MAX_SUBTITLE_LINE_LENGTH = 42;
 export const MAX_SUBTITLE_LINES = 2;
 
+type SubtitleValidationOptions = { allowExtendedLayout?: boolean };
+
 export function characterCount(text: string): number {
   return Array.from(text).length;
 }
@@ -32,6 +34,7 @@ export function hasInvalidSubtitleCharacters(text: string): boolean {
 export function validateCues(
   cues: readonly SubtitleCue[],
   durationMs: number,
+  options: SubtitleValidationOptions = {},
 ): void {
   if (!Number.isSafeInteger(durationMs) || durationMs <= 0) {
     throw new Error(
@@ -56,21 +59,32 @@ export function validateCues(
         `Invalid or overlapping subtitle timing at cue ${index + 1}`,
       );
     }
-    if (
-      !Array.isArray(cue.lines) ||
-      cue.lines.length === 0 ||
-      cue.lines.length > MAX_SUBTITLE_LINES ||
-      cue.lines.some(
-        (line: unknown) =>
-          typeof line !== "string" ||
-          line.trim() === "" ||
-          line !== line.trim() ||
-          /[\r\n]/u.test(line) ||
-          hasInvalidSubtitleCharacters(line) ||
-          characterCount(line) > MAX_SUBTITLE_LINE_LENGTH,
-      )
-    ) {
-      throw new Error(`Invalid subtitle text at cue ${index + 1}`);
+    const cueLabel = `Invalid subtitle text at cue ${index + 1}`;
+    if (!Array.isArray(cue.lines) || cue.lines.length === 0) {
+      throw new Error(`${cueLabel}: no text lines`);
+    }
+    if (!options.allowExtendedLayout && cue.lines.length > MAX_SUBTITLE_LINES) {
+      throw new Error(`${cueLabel}: more than ${MAX_SUBTITLE_LINES} lines`);
+    }
+    for (const [lineIndex, line] of cue.lines.entries()) {
+      const lineLabel = `${cueLabel}, line ${lineIndex + 1}`;
+      if (typeof line !== "string" || line.trim() === "") {
+        throw new Error(`${lineLabel}: text is empty`);
+      }
+      if (/[\r\n]/u.test(line) || hasInvalidSubtitleCharacters(line)) {
+        throw new Error(`${lineLabel}: invalid control characters`);
+      }
+      if (!options.allowExtendedLayout && line !== line.trim()) {
+        throw new Error(`${lineLabel}: leading or trailing whitespace`);
+      }
+      if (
+        !options.allowExtendedLayout &&
+        characterCount(line) > MAX_SUBTITLE_LINE_LENGTH
+      ) {
+        throw new Error(
+          `${lineLabel}: exceeds ${MAX_SUBTITLE_LINE_LENGTH} characters`,
+        );
+      }
     }
     previousEnd = cue.endMs;
   }
@@ -110,7 +124,11 @@ function parseTime(value: string): number {
   return milliseconds;
 }
 
-export function validateSrt(srt: string, durationMs: number): void {
+export function parseSrt(
+  srt: string,
+  durationMs: number,
+  options: SubtitleValidationOptions = {},
+): SubtitleCue[] {
   if (typeof srt !== "string") throw new Error("Invalid SRT content");
   const normalized = srt.replace(/\r\n/gu, "\n");
   if (normalized.includes("\r") || normalized.trim() === "") {
@@ -138,5 +156,10 @@ export function validateSrt(srt: string, durationMs: number): void {
       lines,
     };
   });
-  validateCues(cues, durationMs);
+  validateCues(cues, durationMs, options);
+  return cues;
+}
+
+export function validateSrt(srt: string, durationMs: number): void {
+  parseSrt(srt, durationMs);
 }

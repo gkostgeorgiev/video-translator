@@ -6,7 +6,7 @@ export const MODEL_ID = "Xenova/whisper-tiny.en";
 export const MODEL_REVISION = "79fb389fc764e7c395bd330e9531d9d32ada7049";
 export const DEFAULT_MODEL_DIRECTORY = join("models", "whisper-tiny.en");
 
-const MODEL_FILES = [
+export const MODEL_FILES = [
   "config.json",
   "generation_config.json",
   "preprocessor_config.json",
