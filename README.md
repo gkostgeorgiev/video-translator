@@ -47,6 +47,8 @@ mode with NodeNext/ESM, ESLint, Prettier, tsx and Node's built-in test runner.
 
 ## Translate a video
 
+For a step-by-step Git Bash walkthrough, see [instructions.md](instructions.md).
+
 After setting up the local Whisper and Ollama models, run:
 
 ```powershell
