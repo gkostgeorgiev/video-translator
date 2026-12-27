@@ -178,6 +178,7 @@ test("benchmark selects audio, reports metrics, and disposes its provider", asyn
     },
   );
   assert.equal(result.audioDurationSeconds, 2);
+  assert.equal(result.mediaDurationSeconds, 2);
   assert.equal(result.wordErrorRate, 0);
   assert.equal(result.device, "cpu");
   assert.ok(result.modelLoadSeconds >= 0);

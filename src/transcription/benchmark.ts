@@ -12,6 +12,7 @@ export interface TranscriptionBenchmark {
   device: "cpu";
   dtype: "q8";
   audioDurationSeconds: number;
+  mediaDurationSeconds: number;
   modelLoadSeconds: number;
   inferenceSeconds: number;
   realTimeFactor: number;
@@ -109,6 +110,7 @@ export async function benchmarkTranscription(
           device: "cpu",
           dtype: "q8",
           audioDurationSeconds,
+          mediaDurationSeconds: metadata.durationSeconds,
           modelLoadSeconds,
           inferenceSeconds,
           realTimeFactor: inferenceSeconds / audioDurationSeconds,

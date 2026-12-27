@@ -240,7 +240,57 @@ call before cleanup. Qwen translates in bounded batches; TranslateGemma
 translates segments individually. A single Ollama request times out after five
 minutes.
 
+## Local Bulgarian subtitle generation
+
+After completing the Whisper and Ollama setup above, run these steps in the
+same Git Bash window:
+
+1. Select an English video. Replace the example path:
+
+   ```bash
+   cd 'D:\Projects\video-translator'
+   VIDEO='C:\Videos\english sample.mp4'
+   test -f "$VIDEO" && echo 'Video found' || echo 'Video not found'
+   ```
+
+2. Run the separate subtitle command:
+
+   ```bash
+   npm run subtitles:generate -- "$VIDEO"
+   ```
+
+   It transcribes and translates locally, then writes a UTF-8
+   `english sample.bg.srt` beside the example video. It prints the actual
+   output path and warnings. Processing can take several minutes; no
+   handwritten transcript is needed. The input video is not modified.
+
+3. Open the SRT file in a text editor or a video player and compare the
+   Bulgarian text and timing with the video. Whisper supplies timestamps for
+   entire speech segments, not individual words. The splitter prefers sentence
+   endings, ellipses and commas, but can break at other words to keep subtitles
+   readable. It may group nearby segments across gaps of up to 500 ms, subject
+   to length and duration limits. Split cue timings are estimated from text
+   length within each original segment; missing ends are estimated and
+   overlapping ends are trimmed. Warnings also identify cues shorter than one
+   second, longer than seven seconds, or exceeding 20 characters per second.
+   These are review aids, not quality or timing guarantees.
+
+The command refuses to overwrite an existing output. To choose another
+destination or use Qwen instead, supply either or both options:
+
+```bash
+npm run subtitles:generate -- "$VIDEO" --output 'C:\Videos\alternate.bg.srt' --model qwen3:4b
+```
+
+The output directory must already exist and its filesystem must support hard
+links. The file is staged in that directory and published without replacing an
+existing destination. Segments with impossible timings, words longer than 42
+Unicode code points, text longer than 10,000 UTF-16 code units, or invalid text
+are rejected instead of silently dropped. Both translation and subtitle files
+can be private; keep them out of Git.
+Press Ctrl+C to request cancellation; native Whisper inference cannot be
+interrupted mid-call.
+
 ## Later phases
 
-Subtitle segmentation, SRT generation, burned-in video and the end-to-end CLI
-are not implemented yet.
+Burned-in video and the end-to-end main CLI are not implemented yet.

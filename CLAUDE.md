@@ -36,11 +36,12 @@ replaceable CPU-only Transformers.js/Whisper provider and a transcription
 benchmark are implemented. Phase 3 is in progress: a replaceable local Ollama
 provider translates English transcript segments to Bulgarian using
 `translategemma:4b` by default or `qwen3:4b` optionally, and a separate
-benchmark exercises both stages. Model downloads are explicit;
-inference stays local. Callbacks must cooperate with cancellation; native
-Whisper inference cannot be interrupted mid-call. The main CLI remains
-help-only; subtitles and rendering are not implemented. See README.md and
-SETUP.md for usage, quality limitations and smoke testing.
+benchmark exercises both stages. Phase 4 is in progress: a separate command
+generates validated UTF-8 Bulgarian SRT with estimated split timings. Model
+downloads are explicit; inference stays local. Callbacks must cooperate with
+cancellation; native Whisper inference cannot be interrupted mid-call. The
+main CLI remains help-only; video rendering is not implemented. See README.md
+and SETUP.md for usage, quality limitations and smoke testing.
 
 Keep changes focused, validate untrusted data, avoid `any`, separate domain logic
 from CLI/process adapters, handle asynchronous failures, minimise dependencies,

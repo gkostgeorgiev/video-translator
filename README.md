@@ -10,9 +10,9 @@ must remain unchanged, including its aspect ratio.
 
 Phase 2 is complete. Phase 3 is in progress: the media adapter and CPU Whisper
 provider transcribe English locally, and an Ollama provider translates
-timestamped segments to Bulgarian. Separate benchmark commands exercise these
-stages. The main CLI remains help-only; subtitle generation and rendering are
-**not implemented**.
+timestamped segments to Bulgarian. Phase 4 is in progress: a separate command
+generates validated Bulgarian SRT subtitles. The main CLI remains help-only;
+video rendering is **not implemented**.
 
 The adapter exposes `detectTools`, `inspectMedia`, and `withExtractedAudio`
 through `createMediaAdapter` in [src/media/media.ts](src/media/media.ts).
@@ -73,6 +73,28 @@ transcripts and translations to the terminal; treat them as private. It does
 not create subtitles or a video. Translation quality, timing and hardware fit
 must still be checked with representative human speech.
 
+## Local subtitle generation
+
+After setting up the local Whisper and Ollama models, run:
+
+```powershell
+npm run subtitles:generate -- 'C:\Videos\english sample.mp4'
+```
+
+The command writes `english sample.bg.srt` beside the input without modifying
+the video or overwriting an existing file. Use `--output <file.srt>` to select
+another destination or `--model qwen3:4b` to select Qwen. Publication requires
+a destination filesystem that supports hard links.
+
+Subtitles prefer breaks at sentence and clause punctuation, falling back to
+word breaks when needed. Nearby speech segments can be grouped to avoid a break
+in the middle of a sentence. Each cue has at most two lines of 42 Unicode code
+points. Split timings are estimated within the original segment timestamps
+because Whisper does not provide word-level timestamps here. Missing ends and
+overlaps may also require adjustments; warnings report these and potential
+readability problems. Review the text and timing against the video. See
+[SETUP.md](SETUP.md) for a manual smoke test and limitations.
+
 ## Privacy and design
 
 Processing is intended to remain local after dependencies and models are
@@ -98,7 +120,7 @@ Model downloads and Ollama installation are explicit user actions.
 1. FFmpeg detection, media inspection, and audio extraction (implemented).
 2. Local Transformers.js/Whisper English transcription and benchmarking (complete).
 3. Ollama setup and local English-to-Bulgarian translation (in progress).
-4. Subtitle segmentation, SRT generation, and validation.
+4. Subtitle segmentation, SRT generation, and validation (in progress).
 5. Burn subtitles into a shareable MP4.
 6. End-to-end CLI.
 7. Translation quality, correction, caching, and performance.
