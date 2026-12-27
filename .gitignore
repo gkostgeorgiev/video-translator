@@ -13,16 +13,22 @@ Thumbs.db
 
 # Local media, generated files, and working storage
 *.mp4
+*.m4v
 *.mov
 *.mkv
 *.avi
 *.webm
+*.mpeg
+*.mpg
 *.wav
 *.mp3
 *.m4a
 *.flac
+*.aac
+*.ogg
 *.srt
 *.vtt
+transcripts/
 output/
 outputs/
 tmp/
