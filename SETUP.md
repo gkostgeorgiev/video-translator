@@ -17,7 +17,7 @@ npm ci
 
 If a verification command fails, check the existing installation and PATH.
 The media adapter invokes FFmpeg and FFprobe locally; the main CLI remains
-help-only. The separate transcription benchmark is described below.
+help-only. Separate transcription and translation benchmarks are described below.
 
 Run the checks and help-only CLI:
 
@@ -159,8 +159,67 @@ Whisper load or inference must finish before the temporary audio can be removed.
 Manual tests with representative human speech are still needed to evaluate
 quality and hardware fit.
 
+## Local English-to-Bulgarian translation benchmark
+
+This benchmark does **not** require a manually written transcript or reference.
+It first transcribes the video's English audio with Whisper, then translates the
+timestamped text with Ollama. It prints the result but does not produce an SRT
+file or video. The transcript and translation may be private.
+
+1. If Ollama is not installed, install it from the official
+   [Ollama download page](https://ollama.com/download) and start it. The
+   project does not install it for you.
+2. Disable Ollama cloud features before testing. On Windows, quit Ollama,
+   add the user environment variable `OLLAMA_NO_CLOUD` with value `1` using
+   Windows Environment Variables settings, and restart Ollama. See
+   [Ollama's local-only instructions](https://docs.ollama.com/faq#how-do-i-disable-ollama-cloud-features).
+   Changing a variable only in Git Bash does not affect an already running
+   Ollama server.
+3. In Git Bash or PowerShell, download the local model once:
+
+   ```text
+   ollama pull qwen3:4b
+   ```
+
+   The [Ollama model page](https://ollama.com/library/qwen3:4b) lists
+   Q4_K_M, about 2.5 GB, and Apache-2.0. It is an initial candidate; real
+   Bulgarian quality, memory use and speed are not yet verified on the
+   target hardware. Do not select a cloud model.
+
+4. Ensure the Whisper model is installed as described above, then in **Git
+   Bash**, from the project directory, set the path to your own short video
+   containing English speech:
+
+   ```bash
+   cd 'D:\Projects\video-translator'
+   VIDEO='C:\Videos\english sample.mp4'
+   test -f "$VIDEO" && echo 'Video found' || echo 'Video not found'
+   ```
+
+   Replace both example paths if needed. Use one pair of single quotes, with
+   no extra quotes inside. Continue only if it says `Video found`.
+
+5. Run the benchmark:
+
+   ```bash
+   npm run benchmark:translation -- "$VIDEO"
+   ```
+
+   It connects only to `127.0.0.1:11434`, checks that `qwen3:4b` is a local
+   GGUF model, and sends no audio to Ollama. It prints the original transcript
+   and translated segments with their original timestamps, plus translation
+   time. Output is not saved by the application; terminal logs can still retain
+   it. Check the Bulgarian text and timestamps manually. A model can mistranslate,
+   omit words, or struggle with segments that split sentences.
+
+If Ollama is unavailable or the model is missing, the command reports the
+error before transcription. If translation fails or the model returns malformed
+or incomplete output, the benchmark fails instead of producing partial results.
+Ctrl+C requests cancellation; native Whisper inference must finish its current
+call before cleanup. Translation runs in bounded batches and a single Ollama
+request times out after five minutes.
+
 ## Later phases
 
-Ollama installation and model selection belong to Phase 3, not initial setup.
-Before selecting Qwen3 4B, verify its exact Ollama tag, licence, hardware fit,
-and Bulgarian translation quality. No translation or model setup is implemented.
+Subtitle segmentation, SRT generation, burned-in video and the end-to-end CLI
+are not implemented yet.

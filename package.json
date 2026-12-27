@@ -11,7 +11,8 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "model:download": "tsx src/cli/download-model.ts",
-    "benchmark:transcription": "tsx src/cli/benchmark-transcription.ts"
+    "benchmark:transcription": "tsx src/cli/benchmark-transcription.ts",
+    "benchmark:translation": "tsx src/cli/benchmark-translation.ts"
   },
   "license": "MIT",
   "type": "module",

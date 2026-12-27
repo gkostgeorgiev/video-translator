@@ -8,11 +8,11 @@ must remain unchanged, including its aspect ratio.
 
 ## Status
 
-Phase 2 is in progress: the media adapter inspects video and extracts temporary
-audio, and an experimental CPU Whisper provider transcribes English locally.
-A separate benchmark command reports timestamps, performance and optional
-word-error rate. The main CLI remains help-only; translation, subtitles and
-rendering are **not implemented**.
+Phase 2 is complete. Phase 3 is in progress: the media adapter and CPU Whisper
+provider transcribe English locally, and an Ollama provider translates
+timestamped segments to Bulgarian. Separate benchmark commands exercise these
+stages. The main CLI remains help-only; subtitle generation and rendering are
+**not implemented**.
 
 The adapter exposes `detectTools`, `inspectMedia`, and `withExtractedAudio`
 through `createMediaAdapter` in [src/media/media.ts](src/media/media.ts).
@@ -28,7 +28,7 @@ which is responsible for respecting it during its own work.
 
 The target Windows 11 machine already has Node.js LTS, FFmpeg/FFprobe, VS Code,
 and Git for Windows installed. Use Node.js 24 LTS or newer. See [SETUP.md](SETUP.md)
-for verification and setup; Ollama is only needed in the later translation phase.
+for verification and setup; Ollama is needed for Phase 3 translation.
 
 ```powershell
 npm ci
@@ -55,6 +55,21 @@ optionally word-error rate against a supplied reference. Treat terminal output
 and references as private. This is a baseline model, not a quality guarantee:
 inspect text and timestamps, especially around overlapping chunks.
 
+## Local translation benchmark
+
+The Phase 3 benchmark checks the local Ollama model, transcribes a supplied
+English video, and translates its timestamped segments to Bulgarian:
+
+```powershell
+npm run benchmark:translation -- 'C:\Videos\english sample.mp4'
+```
+
+See [SETUP.md](SETUP.md) for installing Ollama, disabling its cloud features,
+downloading the local model and running the test. The benchmark prints both
+transcripts and translations to the terminal; treat them as private. It does
+not create subtitles or a video. Translation quality, timing and hardware fit
+must still be checked with representative human speech.
+
 ## Privacy and design
 
 Processing is intended to remain local after dependencies and models are
@@ -65,19 +80,19 @@ out of Git. `.gitignore` is a safeguard, not a guarantee: review `git status`
 before every commit and keep private material in ignored directories.
 
 FFmpeg/FFprobe are used for media handling. Transformers.js with a quantised,
-CPU-capable local Whisper model is the initial transcription candidate. Ollama's
-local HTTP API with Qwen3 4B is the initial translation candidate; its exact tag,
-licence, hardware fit and Bulgarian quality must be verified later. Transcription
-and translation will use replaceable provider interfaces. The target hardware is
+CPU-capable local Whisper model is the transcription provider. Ollama's local
+HTTP API with `qwen3:4b` (Q4_K_M, Apache-2.0) is the initial translation
+provider; its Bulgarian quality and hardware fit remain to be verified.
+Transcription and translation use replaceable provider interfaces. The target hardware is
 an Intel i5-8600K, GTX 1070 (8 GB VRAM), and 16 GB RAM; GPU use is not assumed.
-Model download is an explicit separate command; Ollama is not installed.
+Model downloads and Ollama installation are explicit user actions.
 
 ## Roadmap
 
 0. Repository foundation and TypeScript tooling (complete).
 1. FFmpeg detection, media inspection, and audio extraction (implemented).
-2. Local Transformers.js/Whisper English transcription and benchmarking (in progress).
-3. Ollama setup and local English-to-Bulgarian translation.
+2. Local Transformers.js/Whisper English transcription and benchmarking (complete).
+3. Ollama setup and local English-to-Bulgarian translation (in progress).
 4. Subtitle segmentation, SRT generation, and validation.
 5. Burn subtitles into a shareable MP4.
 6. End-to-end CLI.

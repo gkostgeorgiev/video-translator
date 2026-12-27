@@ -18,8 +18,8 @@ The target is Windows 11 with i5-8600K, GTX 1070 (8 GB VRAM), and 16 GB RAM.
 Node.js LTS, FFmpeg/FFprobe, VS Code, and Git are already installed. Do not assume
 GPU use. Use strict TypeScript, npm, ESM/NodeNext, and FFmpeg/FFprobe. The initial
 transcription candidate is quantised CPU-capable Transformers.js/Whisper; the
-translation candidate is Ollama's local HTTP API with Qwen3 4B, subject to later
-verification of tag, licence, hardware fit, and Bulgarian quality. Keep both
+translation candidate is Ollama's local HTTP API with Qwen3 4B, subject to
+verification of hardware fit and Bulgarian quality. Keep both
 behind replaceable provider interfaces. Do not install Ollama or download models
 in the foundation phase.
 
@@ -30,13 +30,15 @@ segmentation, SRT and validation; 5 burned-in MP4; 6 end-to-end CLI;
 MKV tracks, GPU optimisation and GUI are later possibilities.
 
 Current progress: the Phase 1 media adapter detects FFmpeg/FFprobe, inspects
-local video and extracts validated temporary audio. Phase 2 is in progress: a
+local video and extracts validated temporary audio. Phase 2 is complete: a
 replaceable CPU-only Transformers.js/Whisper provider and a transcription
-benchmark are implemented. Model download is explicit; inference is offline.
-Callbacks must cooperate with cancellation; native inference cannot be
-interrupted mid-call. The main CLI remains help-only; translation, subtitles,
-and rendering are not implemented. See README.md and SETUP.md for usage,
-quality limitations and smoke testing.
+benchmark are implemented. Phase 3 is in progress: a replaceable local Ollama
+provider translates English transcript segments to Bulgarian using `qwen3:4b`,
+and a separate benchmark exercises both stages. Model downloads are explicit;
+inference stays local. Callbacks must cooperate with cancellation; native
+Whisper inference cannot be interrupted mid-call. The main CLI remains
+help-only; subtitles and rendering are not implemented. See README.md and
+SETUP.md for usage, quality limitations and smoke testing.
 
 Keep changes focused, validate untrusted data, avoid `any`, separate domain logic
 from CLI/process adapters, handle asynchronous failures, minimise dependencies,

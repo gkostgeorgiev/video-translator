@@ -1,6 +1,6 @@
 const help = `Video Translator
 
-Status: local transcription benchmark available; end-to-end video translation is not implemented yet.
+Status: local transcription and translation benchmarks available; end-to-end video translation is not implemented yet.
 
 Usage: video-translator [--help]
 `;
