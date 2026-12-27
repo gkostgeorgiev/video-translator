@@ -11,8 +11,8 @@ must remain unchanged, including its aspect ratio.
 Phase 2 is complete. Phase 3 is in progress: the media adapter and CPU Whisper
 provider transcribe English locally, and an Ollama provider translates
 timestamped segments to Bulgarian. Phase 4 is in progress: a separate command
-generates validated Bulgarian SRT subtitles. The main CLI remains help-only;
-video rendering is **not implemented**.
+generates validated Bulgarian SRT subtitles. Phase 5 is in progress: a separate
+command burns an existing SRT into a new MP4. The main CLI remains help-only.
 
 The adapter exposes `detectTools`, `inspectMedia`, and `withExtractedAudio`
 through `createMediaAdapter` in [src/media/media.ts](src/media/media.ts).
@@ -95,6 +95,29 @@ overlaps may also require adjustments; warnings report these and potential
 readability problems. Review the text and timing against the video. See
 [SETUP.md](SETUP.md) for a manual smoke test and limitations.
 
+## Burn subtitles into a video
+
+After reviewing the SRT, run:
+
+```powershell
+npm run subtitles:render -- 'C:\Videos\english sample.mp4' 'C:\Videos\english sample.bg.srt'
+```
+
+The command writes `english sample.subtitled.mp4` beside the source. Use
+`--output <file.mp4>` to select a different destination. It leaves both inputs
+unchanged, never overwrites an existing output, and needs hard-link support in
+the destination filesystem. FFmpeg must include the `subtitles` filter and
+the `libx264` and AAC encoders. Video is CPU-encoded as H.264/yuv420p; all
+audio tracks are re-encoded as AAC. Other input streams are not copied.
+
+The SRT must be valid UTF-8 (a BOM is accepted), with sequential non-overlapping
+cues inside the video duration and at most two lines of 42 Unicode code points.
+Dimensions must be even. Right-angle rotation and non-square pixels are
+handled; unsupported display transforms are rejected rather than resized.
+HDR tone mapping is not provided. Review the rendered result in a player,
+including its subtitles and audio tracks. See [SETUP.md](SETUP.md) for a
+Windows smoke test and further limitations.
+
 ## Privacy and design
 
 Processing is intended to remain local after dependencies and models are
@@ -121,7 +144,7 @@ Model downloads and Ollama installation are explicit user actions.
 2. Local Transformers.js/Whisper English transcription and benchmarking (complete).
 3. Ollama setup and local English-to-Bulgarian translation (in progress).
 4. Subtitle segmentation, SRT generation, and validation (in progress).
-5. Burn subtitles into a shareable MP4.
+5. Burn subtitles into a shareable MP4 (in progress).
 6. End-to-end CLI.
 7. Translation quality, correction, caching, and performance.
 

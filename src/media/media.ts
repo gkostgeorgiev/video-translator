@@ -68,6 +68,61 @@ function frameRate(value: unknown): number | undefined {
     : undefined;
 }
 
+function sampleAspectRatio(value: unknown): number | undefined {
+  if (
+    value === undefined ||
+    value === "N/A" ||
+    value === "0:1" ||
+    value === "0:0"
+  ) {
+    return undefined;
+  }
+  if (typeof value !== "string") {
+    throw new Error("Malformed ffprobe output: invalid sample aspect ratio");
+  }
+  const match = /^(\d+):(\d+)$/u.exec(value);
+  if (!match) {
+    throw new Error("Malformed ffprobe output: invalid sample aspect ratio");
+  }
+  const numerator = Number(match[1]);
+  const denominator = Number(match[2]);
+  const result = numerator / denominator;
+  if (numerator <= 0 || denominator <= 0 || !Number.isFinite(result)) {
+    throw new Error("Malformed ffprobe output: invalid sample aspect ratio");
+  }
+  return result;
+}
+
+function rotationDegrees(stream: Record<string, unknown>): number | undefined {
+  let value: unknown;
+  if (stream.side_data_list !== undefined) {
+    if (!Array.isArray(stream.side_data_list)) {
+      throw new Error("Malformed ffprobe output: invalid video side data");
+    }
+    for (const item of stream.side_data_list) {
+      const sideData = record(item);
+      if (sideData.rotation !== undefined) {
+        if (value !== undefined) {
+          throw new Error("Malformed ffprobe output: multiple video rotations");
+        }
+        value = sideData.rotation;
+      }
+    }
+  }
+  if (value === undefined && stream.tags !== undefined) {
+    value = record(stream.tags).rotate;
+  }
+  if (value === undefined) return undefined;
+  if (
+    (typeof value !== "string" && typeof value !== "number") ||
+    (typeof value === "string" && value.trim() === "") ||
+    !Number.isFinite(Number(value))
+  ) {
+    throw new Error("Malformed ffprobe output: invalid video rotation");
+  }
+  return Number(value);
+}
+
 function parseMetadata(output: string): MediaMetadata {
   let parsed: unknown;
   try {
@@ -106,17 +161,42 @@ function parseMetadata(output: string): MediaMetadata {
       channels: integer(stream.channels, "audio channels", 1),
     }));
 
-  return {
+  const videoMetadata: MediaMetadata["video"] = {
+    index: integer(video.index, "video stream index", 0),
+    codec: text(video.codec_name, "video codec"),
+    width: integer(video.width, "video width", 1),
+    height: integer(video.height, "video height", 1),
+    frameRate: videoFrameRate,
+  };
+  const aspect = sampleAspectRatio(video.sample_aspect_ratio);
+  if (aspect !== undefined) videoMetadata.sampleAspectRatio = aspect;
+  const rotation = rotationDegrees(video);
+  if (rotation !== undefined) videoMetadata.rotationDegrees = rotation;
+  if (Array.isArray(video.side_data_list)) {
+    for (const item of video.side_data_list) {
+      const sideData = record(item);
+      if (sideData.displaymatrix !== undefined) {
+        if (videoMetadata.displayMatrix !== undefined) {
+          throw new Error(
+            "Malformed ffprobe output: multiple display matrices",
+          );
+        }
+        videoMetadata.displayMatrix = text(
+          sideData.displaymatrix,
+          "display matrix",
+        );
+      }
+    }
+  }
+  const metadata: MediaMetadata = {
     durationSeconds: positiveNumber(format.duration, "duration"),
-    video: {
-      index: integer(video.index, "video stream index", 0),
-      codec: text(video.codec_name, "video codec"),
-      width: integer(video.width, "video width", 1),
-      height: integer(video.height, "video height", 1),
-      frameRate: videoFrameRate,
-    },
+    video: videoMetadata,
     audioStreams,
   };
+  if (format.format_name !== undefined) {
+    metadata.formatName = text(format.format_name, "format name");
+  }
+  return metadata;
 }
 
 async function localFile(path: string): Promise<string> {

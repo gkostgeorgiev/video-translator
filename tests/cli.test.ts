@@ -30,6 +30,7 @@ test("translation benchmark documents and validates model selection", () => {
     spawnSync(process.execPath, ["--import", "tsx", script, ...args], {
       encoding: "utf8",
     });
+
   const help = run("--help");
   assert.equal(help.status, 0);
   assert.match(help.stdout, /--model qwen3:4b\|translategemma:4b/);
@@ -40,4 +41,26 @@ test("translation benchmark documents and validates model selection", () => {
   const missing = run("video.mp4", "--model");
   assert.equal(missing.status, 1);
   assert.match(missing.stderr, /Usage:/);
+});
+
+test("render CLI documents usage and rejects malformed arguments", () => {
+  const script = fileURLToPath(
+    new URL("../src/cli/render-subtitles.ts", import.meta.url),
+  );
+  const run = (...args: string[]) =>
+    spawnSync(process.execPath, ["--import", "tsx", script, ...args], {
+      encoding: "utf8",
+    });
+  const help = run("--help");
+  assert.equal(help.status, 0);
+  assert.match(help.stdout, /subtitles:render/);
+  for (const args of [
+    [],
+    ["video.mp4"],
+    ["video.mp4", "file.srt", "--output"],
+  ]) {
+    const invalid = run(...args);
+    assert.equal(invalid.status, 1);
+    assert.match(invalid.stderr, /Usage:/);
+  }
 });

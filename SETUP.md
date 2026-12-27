@@ -291,6 +291,56 @@ can be private; keep them out of Git.
 Press Ctrl+C to request cancellation; native Whisper inference cannot be
 interrupted mid-call.
 
+## Windows subtitle rendering smoke test
+
+Run this in PowerShell from the project directory. Choose an existing short
+video and its reviewed UTF-8 SRT; the example paths include spaces and
+Cyrillic characters. Replace them with your actual paths. The destination must
+not already exist, and its directory must support hard links.
+
+```powershell
+$video = 'C:\Videos\тестово видео.mp4'
+$srt = 'C:\Videos\тестово видео.bg.srt'
+$output = 'C:\Videos\тестово видео subtitled.mp4'
+Test-Path -LiteralPath $video
+Test-Path -LiteralPath $srt
+Test-Path -LiteralPath $output
+```
+
+The first two checks must be `True` and the last must be `False`. Record hashes,
+render, and verify both inputs remain unchanged:
+
+```powershell
+$videoBefore = (Get-FileHash -LiteralPath $video -Algorithm SHA256).Hash
+$srtBefore = (Get-FileHash -LiteralPath $srt -Algorithm SHA256).Hash
+npm run subtitles:render -- $video $srt --output $output
+if ($LASTEXITCODE -ne 0) { throw 'Rendering failed' }
+if ((Get-FileHash -LiteralPath $video -Algorithm SHA256).Hash -ne $videoBefore) { throw 'Source video changed' }
+if ((Get-FileHash -LiteralPath $srt -Algorithm SHA256).Hash -ne $srtBefore) { throw 'Source SRT changed' }
+ffprobe -v error -show_streams -show_format -of json -i $output
+if ($LASTEXITCODE -ne 0) { throw 'Output inspection failed' }
+```
+
+Open the MP4 in a player: check that the Bulgarian subtitles are visible and
+correctly timed, the image has the same displayed proportions and orientation,
+and each original audio track is available and audible. FFprobe should report
+H.264 video and one AAC stream per original audio stream. Compare against
+`ffprobe -v error -show_streams -show_format -of json -i $video` if needed.
+This manual test is separate from the mocked automated tests.
+
+The command uses the selected video stream and all audio streams; subtitles,
+attachments and other input streams are not copied. Output is H.264/yuv420p
+with AAC audio, using CPU encoding, and can take time. Even video dimensions
+are required; no resize is performed. Square and non-square pixels and
+right-angle rotation are supported, but mirrored, scaled or otherwise
+nonstandard display matrices are rejected. HDR tone mapping is not implemented;
+check colour and compatibility on the intended player. The SRT must have
+sequential, non-overlapping cues within the video duration, at most two lines
+of 42 Unicode code points, and valid UTF-8 (optionally with BOM). It is limited
+to 4 MiB. A failed render is not published; cleanup errors are reported. Press
+Ctrl+C to cancel. A cleanup error after publication reports that the output
+already exists, so inspect it before trying again.
+
 ## Later phases
 
-Burned-in video and the end-to-end main CLI are not implemented yet.
+The end-to-end main CLI is not implemented yet.

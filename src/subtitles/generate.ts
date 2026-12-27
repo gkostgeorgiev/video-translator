@@ -1,80 +1,11 @@
-import { link, lstat, mkdtemp, rm, stat, writeFile } from "node:fs/promises";
-import { dirname, extname, join, parse, resolve } from "node:path";
+import { writeFile } from "node:fs/promises";
+import { extname, join, parse, resolve } from "node:path";
+import { assertNewOutput, publishNewFile } from "../media/output.js";
 import { throwIfAborted } from "../media/process.js";
 import { benchmarkTranslation } from "../translation/benchmark.js";
 import type { OllamaModel } from "../translation/ollama.js";
 import { segmentSubtitles } from "./segment.js";
 import { formatSrt, subtitleDurationMilliseconds, validateSrt } from "./srt.js";
-
-function isErrorCode(error: unknown, code: string): boolean {
-  return error instanceof Error && "code" in error && error.code === code;
-}
-
-async function checkDestination(path: string): Promise<void> {
-  const parent = await stat(dirname(path));
-  if (!parent.isDirectory())
-    throw new Error("Subtitle output parent is not a directory");
-  try {
-    await lstat(path);
-  } catch (error) {
-    if (isErrorCode(error, "ENOENT")) return;
-    throw error;
-  }
-  throw new Error(`Subtitle output already exists: ${path}`);
-}
-
-async function writeSrt(
-  path: string,
-  srt: string,
-  signal?: AbortSignal,
-): Promise<void> {
-  throwIfAborted(signal);
-  const staging = await mkdtemp(join(dirname(path), ".video-translator-srt-"));
-  let failure: unknown;
-  let failed = false;
-  let published = false;
-  try {
-    const temporaryFile = join(staging, "subtitles.srt");
-    await writeFile(temporaryFile, srt, {
-      encoding: "utf8",
-      flag: "wx",
-      signal,
-    });
-    throwIfAborted(signal);
-    try {
-      await link(temporaryFile, path);
-    } catch (error) {
-      if (isErrorCode(error, "EEXIST")) {
-        throw new Error(`Subtitle output already exists: ${path}`, {
-          cause: error,
-        });
-      }
-      throw error;
-    }
-    published = true;
-  } catch (error) {
-    failure = error;
-    failed = true;
-  }
-  try {
-    await rm(staging, { recursive: true, force: false });
-  } catch (error) {
-    if (failed) {
-      throw new AggregateError(
-        [failure, error],
-        "Subtitle generation and temporary-file cleanup failed",
-        { cause: error },
-      );
-    }
-    throw new Error(
-      published
-        ? `Subtitle file was written to ${path}, but temporary-file cleanup failed`
-        : "Subtitle temporary-file cleanup failed",
-      { cause: error },
-    );
-  }
-  if (failed) throw failure;
-}
 
 export async function generateSubtitles(
   videoPath: string,
@@ -94,7 +25,7 @@ export async function generateSubtitles(
   if (extname(output).toLowerCase() !== ".srt") {
     throw new Error("Subtitle output must have an .srt extension");
   }
-  await checkDestination(output);
+  await assertNewOutput(output);
   throwIfAborted(signal);
   const result = await (dependencies.translate ?? benchmarkTranslation)(
     input,
@@ -115,6 +46,17 @@ export async function generateSubtitles(
   );
   const srt = formatSrt(cues, durationMs);
   validateSrt(srt, durationMs);
-  await writeSrt(output, srt, signal);
+  await publishNewFile(
+    output,
+    "subtitles.srt",
+    async (_directory, temporaryFile) => {
+      await writeFile(temporaryFile, srt, {
+        encoding: "utf8",
+        flag: "wx",
+        signal,
+      });
+    },
+    signal,
+  );
   return { outputPath: output, cueCount: cues.length, warnings };
 }

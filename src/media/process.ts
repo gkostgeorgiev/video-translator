@@ -10,6 +10,7 @@ export type ProcessRunner = (
   command: string,
   args: string[],
   signal?: AbortSignal,
+  options?: { cwd?: string },
 ) => Promise<ProcessResult>;
 
 interface RunningProcess {
@@ -30,6 +31,7 @@ export type ProcessSpawner = (
     shell: false;
     windowsHide: true;
     stdio: ["ignore", "pipe", "pipe"];
+    cwd?: string;
   },
 ) => RunningProcess;
 
@@ -48,7 +50,7 @@ export function throwIfAborted(signal?: AbortSignal): void {
 export function createProcessRunner(
   start: ProcessSpawner = spawn,
 ): ProcessRunner {
-  return (command, args, signal) =>
+  return (command, args, signal, options) =>
     new Promise((resolve, reject) => {
       try {
         throwIfAborted(signal);
@@ -56,6 +58,7 @@ export function createProcessRunner(
           shell: false,
           windowsHide: true,
           stdio: ["ignore", "pipe", "pipe"],
+          ...(options?.cwd === undefined ? {} : { cwd: options.cwd }),
         });
         const stdout: Buffer[] = [];
         const stderr: Buffer[] = [];

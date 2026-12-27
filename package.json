@@ -13,7 +13,8 @@
     "model:download": "tsx src/cli/download-model.ts",
     "benchmark:transcription": "tsx src/cli/benchmark-transcription.ts",
     "benchmark:translation": "tsx src/cli/benchmark-translation.ts",
-    "subtitles:generate": "tsx src/cli/generate-subtitles.ts"
+    "subtitles:generate": "tsx src/cli/generate-subtitles.ts",
+    "subtitles:render": "tsx src/cli/render-subtitles.ts"
   },
   "license": "MIT",
   "type": "module",

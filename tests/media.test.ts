@@ -157,6 +157,21 @@ test("ignores cover art and uses the nominal frame rate if the average is unavai
   assert.equal(result.video.frameRate, 25);
 });
 
+test("inspects non-square pixels and display rotation metadata", async (t) => {
+  const input = await sourceFile(t);
+  const probe = JSON.parse(probeOutput) as {
+    streams: Array<Record<string, unknown>>;
+  };
+  probe.streams[0]!.sample_aspect_ratio = "2:1";
+  probe.streams[0]!.side_data_list = [{ rotation: -90 }];
+  const adapter = createMediaAdapter({
+    run: async () => ({ stdout: JSON.stringify(probe), stderr: "" }),
+  });
+  const result = await adapter.inspectMedia(input);
+  assert.equal(result.video.sampleAspectRatio, 2);
+  assert.equal(result.video.rotationDegrees, -90);
+});
+
 test("rejects malformed probe data and files without a video stream", async (t) => {
   const input = await sourceFile(t);
   const invalid = [

@@ -46,6 +46,19 @@ test("process runner uses argument arrays and waits for output and exit", async 
   );
 });
 
+test("process runner passes an explicit working directory without a shell", async () => {
+  const child = new FakeChild();
+  const run = createProcessRunner((_command, _args, options) => {
+    assert.equal(options.cwd, "C:\\Videos\\тест с място");
+    assert.equal(options.shell, false);
+    queueMicrotask(() => child.emit("close", 0, null));
+    return child;
+  });
+  await run("ffmpeg", ["-version"], undefined, {
+    cwd: "C:\\Videos\\тест с място",
+  });
+});
+
 test("process runner reports missing executables and unsuccessful exits", async () => {
   const startMissing: ProcessSpawner = () => {
     const child = new FakeChild();
