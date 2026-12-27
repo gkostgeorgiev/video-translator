@@ -1,20 +1,92 @@
+import type {
+  translateVideo,
+  TranslationProgress,
+} from "../translate-video.js";
+import { isOllamaModel, type OllamaModel } from "../translation/ollama.js";
+
 const help = `Video Translator
 
-Status: local transcription and translation benchmarks available; end-to-end video translation is not implemented yet.
+Usage: video-translator <video> [--output <file.mp4>] [--subtitles <file.srt>] [--model translategemma:4b|qwen3:4b]
+       video-translator --help
 
-Usage: video-translator [--help]
+Transcribes local English speech, translates it into Bulgarian, and writes
+an SRT and a new MP4 with burned-in subtitles. Existing files are not overwritten.
+The default translation model is translategemma:4b.
 `;
 
-export function runCli(args: readonly string[]): {
-  output: string;
-  exitCode: number;
-} {
+function progressMessage(event: TranslationProgress): string {
+  switch (event.stage) {
+    case "checking-media":
+      return "Checking media and local tools...";
+    case "checking-model":
+      return "Checking the local translation model...";
+    case "transcribing":
+      return "Extracting audio and transcribing speech...";
+    case "translating":
+      return "Translating into Bulgarian...";
+    case "segmenting":
+      return "Creating subtitles...";
+    case "rendering":
+      return "Rendering the subtitled video...";
+    case "subtitles-ready":
+      return [
+        `Wrote ${event.cueCount} subtitle cues to ${event.outputPath}`,
+        ...event.warnings.map((warning) => `Warning: ${warning}`),
+      ].join("\n");
+  }
+}
+
+export async function runCli(
+  args: readonly string[],
+  signal?: AbortSignal,
+  dependencies: {
+    translate?: typeof translateVideo;
+    report?: (message: string) => void;
+  } = {},
+): Promise<{ output: string; exitCode: number }> {
   if (args.length === 0 || (args.length === 1 && args[0] === "--help")) {
     return { output: help, exitCode: 0 };
   }
-
+  const video = args[0];
+  if (!video || video.startsWith("--")) {
+    return { output: `Invalid arguments.\n${help}`, exitCode: 1 };
+  }
+  let outputPath: string | undefined;
+  let subtitlePath: string | undefined;
+  let model: OllamaModel | undefined;
+  for (let index = 1; index < args.length; index += 2) {
+    const option = args[index];
+    const value = args[index + 1];
+    if (!value || value.startsWith("--")) {
+      return { output: `Invalid arguments.\n${help}`, exitCode: 1 };
+    }
+    if (option === "--output" && outputPath === undefined) {
+      outputPath = value;
+    } else if (option === "--subtitles" && subtitlePath === undefined) {
+      subtitlePath = value;
+    } else if (
+      option === "--model" &&
+      model === undefined &&
+      isOllamaModel(value)
+    ) {
+      model = value;
+    } else {
+      return { output: `Invalid arguments.\n${help}`, exitCode: 1 };
+    }
+  }
+  const report =
+    dependencies.report ?? ((message: string) => console.error(message));
+  const translate =
+    dependencies.translate ??
+    (await import("../translate-video.js")).translateVideo;
+  const result = await translate(
+    video,
+    { outputPath, subtitlePath, model },
+    signal,
+    { onProgress: (event) => report(progressMessage(event)) },
+  );
   return {
-    output: `Unknown arguments. Use --help for usage.\n`,
-    exitCode: 1,
+    output: `Wrote subtitled video to ${result.outputPath}\nSubtitles: ${result.subtitlePath}\nReview subtitle text and timing against the original video.\n`,
+    exitCode: 0,
   };
 }

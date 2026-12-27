@@ -184,26 +184,12 @@ export async function renderSubtitledVideo(
   }
   const input = resolve(videoPath);
   const subtitle = resolve(subtitlePath);
-  const parsed = parse(input);
-  const output = resolve(
-    options.outputPath ?? join(parsed.dir, `${parsed.name}.subtitled.mp4`),
-  );
-  if (extname(output).toLowerCase() !== ".mp4") {
-    throw new Error("Video output must have an .mp4 extension");
-  }
+  const output = renderedVideoOutputPath(input, options.outputPath);
   await assertNewOutput(output);
   const run = dependencies.run ?? createProcessRunner();
   const media = createMediaAdapter({ run });
   const source = await media.inspectMedia(input, signal);
-  validateDisplayMatrix(source.video);
-  const turns = quarterTurns(source.video);
-  const width = turns % 2 ? source.video.height : source.video.width;
-  const height = turns % 2 ? source.video.width : source.video.height;
-  if (width % 2 || height % 2) {
-    throw new Error(
-      "Video dimensions must be even for H.264 yuv420p without resizing",
-    );
-  }
+  validateRenderableVideo(source);
   const srt = await readSubtitles(subtitle, signal);
   validateSrt(srt, subtitleDurationMilliseconds(source.durationSeconds));
   await publishNewFile(
@@ -260,4 +246,30 @@ export async function renderSubtitledVideo(
     dependencies.removeTempDirectory,
   );
   return { outputPath: output };
+}
+
+export function renderedVideoOutputPath(
+  input: string,
+  outputPath?: string,
+): string {
+  const parsed = parse(input);
+  const output = resolve(
+    outputPath ?? join(parsed.dir, `${parsed.name}.subtitled.mp4`),
+  );
+  if (extname(output).toLowerCase() !== ".mp4") {
+    throw new Error("Video output must have an .mp4 extension");
+  }
+  return output;
+}
+
+export function validateRenderableVideo(source: MediaMetadata): void {
+  validateDisplayMatrix(source.video);
+  const turns = quarterTurns(source.video);
+  const width = turns % 2 ? source.video.height : source.video.width;
+  const height = turns % 2 ? source.video.width : source.video.height;
+  if (width % 2 || height % 2) {
+    throw new Error(
+      "Video dimensions must be even for H.264 yuv420p without resizing",
+    );
+  }
 }

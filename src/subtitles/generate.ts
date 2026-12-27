@@ -7,31 +7,43 @@ import type { OllamaModel } from "../translation/ollama.js";
 import { segmentSubtitles } from "./segment.js";
 import { formatSrt, subtitleDurationMilliseconds, validateSrt } from "./srt.js";
 
+export function subtitleOutputPath(input: string, outputPath?: string): string {
+  const parsed = parse(input);
+  const output = resolve(
+    outputPath ?? join(parsed.dir, `${parsed.name}.bg.srt`),
+  );
+  if (extname(output).toLowerCase() !== ".srt") {
+    throw new Error("Subtitle output must have an .srt extension");
+  }
+  return output;
+}
+
 export async function generateSubtitles(
   videoPath: string,
   options: { outputPath?: string; model?: OllamaModel } = {},
   signal?: AbortSignal,
-  dependencies: { translate?: typeof benchmarkTranslation } = {},
+  dependencies: {
+    translate?: typeof benchmarkTranslation;
+    onStage?: (
+      stage: "checking-model" | "transcribing" | "translating" | "segmenting",
+    ) => void;
+  } = {},
 ): Promise<{ outputPath: string; cueCount: number; warnings: string[] }> {
   throwIfAborted(signal);
   if (typeof videoPath !== "string" || videoPath.trim() === "") {
     throw new Error("A video path is required");
   }
   const input = resolve(videoPath);
-  const parsed = parse(input);
-  const output = resolve(
-    options.outputPath ?? join(parsed.dir, `${parsed.name}.bg.srt`),
-  );
-  if (extname(output).toLowerCase() !== ".srt") {
-    throw new Error("Subtitle output must have an .srt extension");
-  }
+  const output = subtitleOutputPath(input, options.outputPath);
   await assertNewOutput(output);
   throwIfAborted(signal);
   const result = await (dependencies.translate ?? benchmarkTranslation)(
     input,
     signal,
-    { model: options.model },
+    { model: options.model, onStage: dependencies.onStage },
   );
+  throwIfAborted(signal);
+  dependencies.onStage?.("segmenting");
   throwIfAborted(signal);
   subtitleDurationMilliseconds(result.transcription.audioDurationSeconds);
   subtitleDurationMilliseconds(result.transcription.mediaDurationSeconds);

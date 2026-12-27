@@ -4,22 +4,74 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { runCli } from "../src/cli/help.js";
 
-test("the default command and --help describe the current scope", () => {
+test("the default command and --help describe the current scope", async () => {
   for (const args of [[], ["--help"]]) {
-    const result = runCli(args);
+    const result = await runCli(args);
     assert.equal(result.exitCode, 0);
-    assert.match(
-      result.output,
-      /end-to-end video translation is not implemented/i,
-    );
+    assert.match(result.output, /burned-in subtitles/i);
     assert.match(result.output, /usage:/i);
   }
 });
 
-test("unsupported arguments fail without pretending to process a video", () => {
-  const result = runCli(["clip.mp4"]);
-  assert.equal(result.exitCode, 1);
-  assert.match(result.output, /unknown arguments/i);
+test("invalid arguments fail before starting translation", async () => {
+  for (const args of [
+    ["--unknown"],
+    ["clip.mp4", "--output"],
+    ["clip.mp4", "--model", "unknown"],
+    ["clip.mp4", "--subtitles", "a.srt", "--subtitles", "b.srt"],
+  ]) {
+    const result = await runCli(args);
+    assert.equal(result.exitCode, 1);
+    assert.match(result.output, /invalid arguments/i);
+  }
+});
+
+test("main CLI forwards paths and model and reports progress and warnings", async () => {
+  const messages: string[] = [];
+  const controller = new AbortController();
+  const result = await runCli(
+    [
+      "clip.mp4",
+      "--output",
+      "result.mp4",
+      "--subtitles",
+      "result.srt",
+      "--model",
+      "qwen3:4b",
+    ],
+    controller.signal,
+    {
+      report: (message) => messages.push(message),
+      translate: async (video, options, signal, dependencies) => {
+        assert.equal(video, "clip.mp4");
+        assert.deepEqual(options, {
+          outputPath: "result.mp4",
+          subtitlePath: "result.srt",
+          model: "qwen3:4b",
+        });
+        assert.equal(signal, controller.signal);
+        dependencies?.onProgress?.({ stage: "transcribing" });
+        dependencies?.onProgress?.({
+          stage: "subtitles-ready",
+          outputPath: "result.srt",
+          cueCount: 1,
+          warnings: ["Review timing"],
+        });
+        dependencies?.onProgress?.({ stage: "rendering" });
+        return {
+          outputPath: "result.mp4",
+          subtitlePath: "result.srt",
+          cueCount: 1,
+          warnings: ["Review timing"],
+        };
+      },
+    },
+  );
+  assert.equal(result.exitCode, 0);
+  assert.match(result.output, /result.mp4/);
+  assert.match(messages.join("\n"), /transcribing speech/i);
+  assert.match(messages.join("\n"), /Warning: Review timing/);
+  assert.match(messages.join("\n"), /Rendering/i);
 });
 
 test("translation benchmark documents and validates model selection", () => {

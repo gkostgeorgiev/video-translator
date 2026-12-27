@@ -16,10 +16,9 @@ npm ci
 ```
 
 If a verification command fails, check the existing installation and PATH.
-The media adapter invokes FFmpeg and FFprobe locally; the main CLI remains
-help-only. Separate transcription and translation benchmarks are described below.
+The main CLI and the separate benchmarks invoke local tools and models.
 
-Run the checks and help-only CLI:
+Run the checks and CLI help:
 
 ```powershell
 npm test
@@ -341,6 +340,61 @@ to 4 MiB. A failed render is not published; cleanup errors are reported. Press
 Ctrl+C to cancel. A cleanup error after publication reports that the output
 already exists, so inspect it before trying again.
 
-## Later phases
+## End-to-end Git Bash smoke test
 
-The end-to-end main CLI is not implemented yet.
+First complete the Whisper and Ollama model setup above. Choose a short video
+containing English speech. In Git Bash, replace the example path with your
+own; `/c/` means the Windows `C:\` drive:
+
+```bash
+cd /d/Projects/video-translator
+VIDEO='/c/Videos/тестово видео.mp4'
+test -f "$VIDEO" && echo 'Video found' || echo 'Video not found'
+```
+
+Continue only if the video is found. Check that the default output paths do
+not already exist, then record the source hash:
+
+```bash
+SRT="${VIDEO%.*}.bg.srt"
+OUTPUT="${VIDEO%.*}.subtitled.mp4"
+test -e "$SRT" && echo 'SRT already exists' || echo 'SRT path available'
+test -e "$OUTPUT" && echo 'Video output already exists' || echo 'Video output path available'
+BEFORE=$(sha256sum "$VIDEO" | awk '{print $1}')
+```
+
+Both output paths must be available. Run the entire local pipeline:
+
+```bash
+npm run dev -- "$(cygpath -w "$VIDEO")"
+```
+
+The command prints progress, warnings, and both output paths. It can take
+several minutes. Open the MP4 and SRT, compare them against the source, and
+confirm that the Bulgarian text, timings, image proportions, orientation, and
+audio tracks are acceptable:
+
+```bash
+explorer.exe "$(cygpath -w "$OUTPUT")"
+notepad.exe "$(cygpath -w "$SRT")"
+AFTER=$(sha256sum "$VIDEO" | awk '{print $1}')
+test "$BEFORE" = "$AFTER" && echo 'Original unchanged' || echo 'WARNING: original changed'
+```
+
+The command renders immediately after generating the SRT; it does not pause
+for review. To edit before rendering, use the separate commands described
+above. Output paths can be selected with `--output` and `--subtitles`, and
+`--model qwen3:4b` selects the optional model. Neither output is overwritten.
+Rendering constraints from the previous section also apply.
+
+If rendering fails or is cancelled after SRT publication, the error identifies
+the retained SRT. After resolving the issue, retry rendering without repeating
+transcription:
+
+```bash
+npm run subtitles:render -- "$(cygpath -w "$VIDEO")" "$(cygpath -w "$SRT")" --output "$(cygpath -w "$OUTPUT")"
+```
+
+If a cleanup failure reports that the MP4 was already written, inspect it
+before choosing a different destination for any retry. Press Ctrl+C to
+request cancellation; native Whisper inference cannot be interrupted mid-call.

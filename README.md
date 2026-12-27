@@ -8,11 +8,11 @@ must remain unchanged, including its aspect ratio.
 
 ## Status
 
-Phase 2 is complete. Phase 3 is in progress: the media adapter and CPU Whisper
-provider transcribe English locally, and an Ollama provider translates
-timestamped segments to Bulgarian. Phase 4 is in progress: a separate command
-generates validated Bulgarian SRT subtitles. Phase 5 is in progress: a separate
-command burns an existing SRT into a new MP4. The main CLI remains help-only.
+Phases 2-6 are functionally complete for the current MVP: the CPU Whisper
+provider transcribes English locally, an Ollama provider translates timestamped
+segments to Bulgarian, and the CLI generates a validated SRT and a new MP4
+with burned-in subtitles. Quality, correction, caching and performance remain
+for Phase 7; translations and estimated timings still need human review.
 
 The adapter exposes `detectTools`, `inspectMedia`, and `withExtractedAudio`
 through `createMediaAdapter` in [src/media/media.ts](src/media/media.ts).
@@ -43,6 +43,28 @@ node dist/index.js --help
 
 `npm run format` applies Prettier formatting. The project uses TypeScript strict
 mode with NodeNext/ESM, ESLint, Prettier, tsx and Node's built-in test runner.
+
+## Translate a video
+
+After setting up the local Whisper and Ollama models, run:
+
+```powershell
+npm run dev -- 'C:\Videos\english sample.mp4'
+```
+
+The command transcribes and translates English speech, creates
+`english sample.bg.srt`, and burns it into `english sample.subtitled.mp4`,
+both beside the source. It reports progress and subtitle warnings. Use
+`--output <file.mp4>`, `--subtitles <file.srt>`, or `--model qwen3:4b` to
+change the destination or translation model. Existing files are never
+overwritten. Both output directories must exist and support hard links.
+
+The SRT is saved before rendering. If rendering fails or is cancelled, the
+command reports its path and retains it; use the separate `subtitles:render`
+command below to retry without retranscribing. Review the SRT and video:
+translation and estimated timings can be wrong. To edit subtitles before
+burning them in, use the separate generation and rendering commands instead.
+See [SETUP.md](SETUP.md) for a Git Bash smoke test and prerequisites.
 
 ## Local transcription benchmark
 
@@ -142,10 +164,10 @@ Model downloads and Ollama installation are explicit user actions.
 0. Repository foundation and TypeScript tooling (complete).
 1. FFmpeg detection, media inspection, and audio extraction (implemented).
 2. Local Transformers.js/Whisper English transcription and benchmarking (complete).
-3. Ollama setup and local English-to-Bulgarian translation (in progress).
-4. Subtitle segmentation, SRT generation, and validation (in progress).
-5. Burn subtitles into a shareable MP4 (in progress).
-6. End-to-end CLI.
+3. Ollama setup and local English-to-Bulgarian translation (complete).
+4. Subtitle segmentation, SRT generation, and validation (complete).
+5. Burn subtitles into a shareable MP4 (complete).
+6. End-to-end CLI (complete).
 7. Translation quality, correction, caching, and performance.
 
 Longer videos, additional languages, MKV subtitle tracks, GPU optimisation and

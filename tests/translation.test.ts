@@ -389,15 +389,41 @@ test("benchmark avoids transcription if Ollama is unavailable", async () => {
   assert.equal(transcribed, false);
 });
 
+test("benchmark honours cancellation requested by a progress callback", async () => {
+  const controller = new AbortController();
+  let transcribed = false;
+  await assert.rejects(
+    benchmarkTranslation("clip.mp4", controller.signal, {
+      translator: {
+        async checkAvailability() {},
+        async translate() {
+          throw new Error("unexpected translation");
+        },
+      },
+      onStage: (stage) => {
+        if (stage === "transcribing") controller.abort();
+      },
+      async transcribe() {
+        transcribed = true;
+        throw new Error("unexpected transcription");
+      },
+    }),
+    { name: "AbortError" },
+  );
+  assert.equal(transcribed, false);
+});
+
 test("benchmark checks Ollama before transcribing and passes through the translation", async () => {
   let checked = false;
   let transcribed = false;
+  const stages: string[] = [];
   const translation = {
     sourceLanguage: "en" as const,
     targetLanguage: "bg" as const,
     segments: [],
   };
   const result = await benchmarkTranslation("clip.mp4", undefined, {
+    onStage: (stage) => stages.push(stage),
     translator: {
       async checkAvailability() {
         checked = true;
@@ -431,6 +457,7 @@ test("benchmark checks Ollama before transcribing and passes through the transla
   assert.equal(result.translation, translation);
   assert.equal(result.translationModel, TRANSLATEGEMMA_MODEL);
   assert.ok(result.translationSeconds >= 0);
+  assert.deepEqual(stages, ["checking-model", "transcribing", "translating"]);
 });
 
 test("benchmark reports the selected translation model", async () => {

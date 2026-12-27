@@ -33,16 +33,18 @@ MKV tracks, GPU optimisation and GUI are later possibilities.
 Current progress: the Phase 1 media adapter detects FFmpeg/FFprobe, inspects
 local video and extracts validated temporary audio. Phase 2 is complete: a
 replaceable CPU-only Transformers.js/Whisper provider and a transcription
-benchmark are implemented. Phase 3 is in progress: a replaceable local Ollama
+benchmark are implemented. Phase 3 is complete: a replaceable local Ollama
 provider translates English transcript segments to Bulgarian using
 `translategemma:4b` by default or `qwen3:4b` optionally, and a separate
-benchmark exercises both stages. Phase 4 is in progress: a separate command
+benchmark exercises both stages. Phase 4 is complete: a separate command
 generates validated UTF-8 Bulgarian SRT with estimated split timings. Phase 5
-is in progress: a separate command burns an existing SRT into a new MP4, keeping
-all audio tracks as AAC. Model downloads are explicit; inference stays local.
-Callbacks must cooperate with cancellation; native Whisper inference cannot be
-interrupted mid-call. The main CLI remains help-only. See README.md and
-SETUP.md for usage, quality limitations and smoke testing.
+is complete: a separate command burns an existing SRT into a new MP4, keeping
+all audio tracks as AAC. Phase 6 is complete: the main CLI orchestrates
+transcription, translation, SRT generation and rendering locally. Quality,
+correction, caching and performance remain for Phase 7. Model
+downloads are explicit; inference stays local. Callbacks must cooperate with
+cancellation; native Whisper inference cannot be interrupted mid-call. See
+README.md and SETUP.md for usage, quality limitations and smoke testing.
 
 Keep changes focused, validate untrusted data, avoid `any`, separate domain logic
 from CLI/process adapters, handle asynchronous failures, minimise dependencies,

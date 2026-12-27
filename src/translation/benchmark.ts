@@ -25,6 +25,9 @@ export async function benchmarkTranslation(
     transcribe?: typeof benchmarkTranscription;
     translator?: TranslationProvider;
     model?: OllamaModel;
+    onStage?: (
+      stage: "checking-model" | "transcribing" | "translating",
+    ) => void;
   } = {},
 ): Promise<TranslationBenchmark> {
   throwIfAborted(signal);
@@ -32,11 +35,17 @@ export async function benchmarkTranslation(
   const translator =
     dependencies.translator ??
     createOllamaTranslationProvider(undefined, model);
+  dependencies.onStage?.("checking-model");
+  throwIfAborted(signal);
   await translator.checkAvailability(signal);
+  throwIfAborted(signal);
+  dependencies.onStage?.("transcribing");
   throwIfAborted(signal);
   const transcription = await (
     dependencies.transcribe ?? benchmarkTranscription
   )(videoPath, undefined, signal);
+  throwIfAborted(signal);
+  dependencies.onStage?.("translating");
   throwIfAborted(signal);
   const started = performance.now();
   const translation = await translator.translate(
