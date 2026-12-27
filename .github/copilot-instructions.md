@@ -1,0 +1,49 @@
+# Copilot project instructions
+
+## Shared project rules
+
+Video Translator is a free, local-first, CLI-first Node.js/TypeScript project.
+The eventual goal is to turn short English clips (initially around five minutes
+or less) into an MP4 with burned-in Bulgarian subtitles and a UTF-8 `.bg.srt`
+file. Never modify the source video or its aspect ratio.
+
+All application code and orchestration must be TypeScript/Node.js. Do not use
+Python, paid APIs, hosted inference, cloud processing, media uploads, social
+downloads, telemetry, or cloud fallback. Processing stays local after dependencies
+and models are downloaded. No GUI, database, accounts, dubbing, voice cloning, or
+unnecessary infrastructure in the MVP. Never commit media, generated output,
+private transcripts, model weights, secrets, or caches.
+
+The target is Windows 11 with i5-8600K, GTX 1070 (8 GB VRAM), and 16 GB RAM.
+Node.js LTS, FFmpeg/FFprobe, VS Code, and Git are already installed. Do not assume
+GPU use. Use strict TypeScript, npm, ESM/NodeNext, and FFmpeg/FFprobe. The initial
+transcription candidate is quantised CPU-capable Transformers.js/Whisper; the
+translation candidate is Ollama's local HTTP API with Qwen3 4B, subject to later
+verification of tag, licence, hardware fit, and Bulgarian quality. Keep both
+behind replaceable provider interfaces. Do not install Ollama or download models
+in the foundation phase.
+
+Phases: 0 foundation; 1 FFmpeg detection, inspection and audio extraction;
+2 local transcription and benchmarking; 3 Ollama and translation; 4 subtitle
+segmentation, SRT and validation; 5 burned-in MP4; 6 end-to-end CLI;
+7 quality, correction, caching and performance. Long videos, other languages,
+MKV tracks, GPU optimisation and GUI are later possibilities.
+
+Keep changes focused, validate untrusted data, avoid `any`, separate domain logic
+from CLI/process adapters, handle asynchronous failures, minimise dependencies,
+and test behavior and error paths. For future media processes use `spawn` with
+argument arrays and `shell: false`, support Windows paths with spaces and Cyrillic,
+handle missing tools, process errors, non-zero exits, cancellation, collisions and
+cleanup, and preserve sources. Mock process tests and document real Windows smoke
+tests; never claim checks or functionality that have not actually run or exist.
+
+Whenever any of `.github/copilot-instructions.md`, `AGENTS.md`, or `CLAUDE.md`
+is created, edited, renamed, or deleted, ensure all three exist and synchronise
+shared goals, facts, architecture, technology, phases and mandatory rules in the
+same task. Merge deliberately, preserving tool-specific conventions; stop once
+semantically consistent without recursive formatting-only edits. Report whether
+synchronisation completed.
+
+## Copilot-specific guidance
+
+Follow the repository's existing conventions and keep proposed changes reviewable.
