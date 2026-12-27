@@ -9,10 +9,15 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "model:download": "tsx src/cli/download-model.ts",
+    "benchmark:transcription": "tsx src/cli/benchmark-transcription.ts"
   },
   "license": "MIT",
   "type": "module",
+  "dependencies": {
+    "@huggingface/transformers": "4.3.2"
+  },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@types/node": "^24.19.5",

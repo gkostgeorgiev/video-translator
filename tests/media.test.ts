@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 import { createMediaAdapter } from "../src/media/media.js";
 import type { ProcessRunner } from "../src/media/process.js";
+import { readWavSamples } from "../src/media/wav.js";
 
 const probeOutput = JSON.stringify({
   format: { duration: "12.5" },
@@ -43,6 +44,29 @@ function wav(): Buffer {
   buffer.writeUInt32LE(2, 40);
   return buffer;
 }
+
+test("reads and normalizes validated PCM WAV samples", async (t) => {
+  const directory = await mkdtemp(join(tmpdir(), "video-translator-wav-test-"));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const path = join(directory, "audio.wav");
+  const audio = wav();
+  audio.writeInt16LE(-16384, 44);
+  await writeFile(path, audio);
+  assert.deepEqual(Array.from(await readWavSamples(path)), [-0.5]);
+  const secondChunk = Buffer.alloc(10);
+  secondChunk.write("data");
+  secondChunk.writeUInt32LE(2, 4);
+  secondChunk.writeInt16LE(16384, 8);
+  const multipleChunks = Buffer.concat([audio, secondChunk]);
+  multipleChunks.writeUInt32LE(multipleChunks.length - 8, 4);
+  await writeFile(path, multipleChunks);
+  assert.deepEqual(Array.from(await readWavSamples(path)), [-0.5, 0.5]);
+  const controller = new AbortController();
+  controller.abort();
+  await assert.rejects(readWavSamples(path, controller.signal), {
+    name: "AbortError",
+  });
+});
 
 async function sourceFile(t: TestContext): Promise<string> {
   const directory = await mkdtemp(join(tmpdir(), "video-translator-test-"));

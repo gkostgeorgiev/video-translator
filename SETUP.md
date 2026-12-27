@@ -16,7 +16,8 @@ npm ci
 ```
 
 If a verification command fails, check the existing installation and PATH.
-The media adapter invokes FFmpeg and FFprobe locally; the CLI remains help-only.
+The media adapter invokes FFmpeg and FFprobe locally; the main CLI remains
+help-only. The separate transcription benchmark is described below.
 
 Run the checks and help-only CLI:
 
@@ -30,8 +31,8 @@ npm run dev -- --help
 node dist/index.js --help
 ```
 
-Use `npm run format` to apply formatting. `npm ci` installs development tools
-from the lockfile; it does not install Ollama or download AI models.
+Use `npm run format` to apply formatting. `npm ci` installs dependencies from
+the lockfile; it does not install Ollama or download AI models.
 
 ## Windows media adapter smoke test
 
@@ -105,6 +106,58 @@ Write-Host "Source video unchanged."
 ```
 
 This is a manual test; it is not run by `npm test`.
+
+## Local English transcription benchmark
+
+The initial model is the Apache-2.0
+[`Xenova/whisper-tiny.en`](https://huggingface.co/Xenova/whisper-tiny.en)
+candidate, pinned to revision `79fb389fc764e7c395bd330e9531d9d32ada7049`.
+It is a small baseline, not a guarantee of accuracy. First download its
+quantised files (about 41 MiB) once, from PowerShell in the project directory:
+
+```powershell
+npm run model:download
+```
+
+This command downloads only model files into the Git-ignored
+`models\whisper-tiny.en` directory; it does not use a video. It refuses to
+overwrite an existing model directory. Skip the command if it has already
+completed. Model inference is CPU-only and cannot download models or send
+audio to a remote service.
+
+Choose a short local video containing **English speech**, then replace the
+example path and run:
+
+```powershell
+npm run benchmark:transcription -- 'C:\Videos\english sample.mp4'
+```
+
+The first audio stream is extracted, transcribed, and cleaned up. The original
+video is not modified. The command prints JSON containing the transcript and
+segment timestamps; these may be private and can appear in terminal logs.
+It also reports model-load and inference seconds, `realTimeFactor` (inference
+seconds divided by audio seconds; below 1 is faster than real time), and
+`peakProcessRssMiB` (peak memory of the Node process during its lifetime,
+excluding FFmpeg).
+
+To calculate word-error rate, provide your own UTF-8 reference transcript:
+
+```powershell
+npm run benchmark:transcription -- 'C:\Videos\english sample.mp4' --reference 'C:\Videos\reference.txt'
+```
+
+The score is edit distance divided by the number of reference words, after
+lowercasing and ignoring punctuation except apostrophes within words. Zero is
+an exact word match; scores can exceed 1. Check both the transcript and
+timestamps manually, especially near 30-second chunk boundaries: overlaps can
+cause missing or duplicated speech.
+The command reads but does not create or alter the reference file. Keep private
+transcripts and benchmark output out of Git.
+
+Press Ctrl+C to request cancellation. FFmpeg stops promptly; an ongoing native
+Whisper load or inference must finish before the temporary audio can be removed.
+Manual tests with representative human speech are still needed to evaluate
+quality and hardware fit.
 
 ## Later phases
 

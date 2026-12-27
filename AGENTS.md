@@ -29,13 +29,14 @@ segmentation, SRT and validation; 5 burned-in MP4; 6 end-to-end CLI;
 7 quality, correction, caching and performance. Long videos, other languages,
 MKV tracks, GPU optimisation and GUI are later possibilities.
 
-Current progress: Phase 0 is complete and Phase 1 is in progress. The media
-adapter detects FFmpeg/FFprobe, inspects local video metadata and audio streams,
-and extracts a validated temporary 16 kHz mono 16-bit PCM WAV for use within a
-callback. The adapter cleans up and supports subprocess cancellation; callbacks
-must cooperate with cancellation. The CLI remains
-help-only; transcription, translation, subtitles, and rendering are not
-implemented. See README.md and SETUP.md for current usage and smoke testing.
+Current progress: the Phase 1 media adapter detects FFmpeg/FFprobe, inspects
+local video and extracts validated temporary audio. Phase 2 is in progress: a
+replaceable CPU-only Transformers.js/Whisper provider and a transcription
+benchmark are implemented. Model download is explicit; inference is offline.
+Callbacks must cooperate with cancellation; native inference cannot be
+interrupted mid-call. The main CLI remains help-only; translation, subtitles,
+and rendering are not implemented. See README.md and SETUP.md for usage,
+quality limitations and smoke testing.
 
 Keep changes focused, validate untrusted data, avoid `any`, separate domain logic
 from CLI/process adapters, handle asynchronous failures, minimise dependencies,

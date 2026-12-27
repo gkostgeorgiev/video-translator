@@ -1,4 +1,4 @@
-import { open, mkdtemp, rm, stat } from "node:fs/promises";
+import { mkdtemp, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import {
@@ -7,6 +7,7 @@ import {
   type ProcessRunner,
 } from "./process.js";
 import type { AudioStream, MediaMetadata } from "./types.js";
+import { validateWav } from "./wav.js";
 
 interface MediaDependencies {
   run?: ProcessRunner;
@@ -126,59 +127,6 @@ async function localFile(path: string): Promise<string> {
   const info = await stat(absolute);
   if (!info.isFile()) throw new Error("Media input must be a regular file");
   return absolute;
-}
-
-async function validateWav(path: string): Promise<void> {
-  const file = await open(path, "r");
-  try {
-    const info = await file.stat();
-    const header = Buffer.alloc(12);
-    if (
-      !info.isFile() ||
-      (await file.read(header, 0, header.length, 0)).bytesRead !== 12 ||
-      header.toString("ascii", 0, 4) !== "RIFF" ||
-      header.toString("ascii", 8, 12) !== "WAVE" ||
-      header.readUInt32LE(4) + 8 !== info.size
-    ) {
-      throw new Error("Extracted audio is not a valid WAV file");
-    }
-
-    let position = 12;
-    let validFormat = false;
-    let hasAudio = false;
-    while (position + 8 <= info.size) {
-      const chunk = Buffer.alloc(8);
-      if ((await file.read(chunk, 0, 8, position)).bytesRead !== 8) break;
-      const size = chunk.readUInt32LE(4);
-      const next = position + 8 + size + (size % 2);
-      if (next > info.size) throw new Error("Invalid WAV chunk size");
-      const name = chunk.toString("ascii", 0, 4);
-      if (name === "fmt ") {
-        const format = Buffer.alloc(16);
-        if (
-          size < 16 ||
-          (await file.read(format, 0, 16, position + 8)).bytesRead !== 16 ||
-          format.readUInt16LE(0) !== 1 ||
-          format.readUInt16LE(2) !== 1 ||
-          format.readUInt32LE(4) !== 16000 ||
-          format.readUInt32LE(8) !== 32000 ||
-          format.readUInt16LE(12) !== 2 ||
-          format.readUInt16LE(14) !== 16
-        ) {
-          throw new Error("Extracted WAV has an unexpected audio format");
-        }
-        validFormat = true;
-      } else if (name === "data" && size >= 2 && size % 2 === 0) {
-        hasAudio = true;
-      }
-      position = next;
-    }
-    if (!validFormat || !hasAudio || position !== info.size) {
-      throw new Error("Extracted WAV is missing valid audio data");
-    }
-  } finally {
-    await file.close();
-  }
 }
 
 export function createMediaAdapter(dependencies: MediaDependencies = {}) {
