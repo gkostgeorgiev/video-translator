@@ -64,6 +64,9 @@ English video, and translates its timestamped segments to Bulgarian:
 npm run benchmark:translation -- 'C:\Videos\english sample.mp4'
 ```
 
+The default model is `translategemma:4b`. To use the optional local Qwen model
+instead, add `--model qwen3:4b` after the video path.
+
 See [SETUP.md](SETUP.md) for installing Ollama, disabling its cloud features,
 downloading the local model and running the test. The benchmark prints both
 transcripts and translations to the terminal; treat them as private. It does
@@ -81,8 +84,10 @@ before every commit and keep private material in ignored directories.
 
 FFmpeg/FFprobe are used for media handling. Transformers.js with a quantised,
 CPU-capable local Whisper model is the transcription provider. Ollama's local
-HTTP API with `qwen3:4b` (Q4_K_M, Apache-2.0) is the initial translation
-provider; its Bulgarian quality and hardware fit remain to be verified.
+HTTP API with `translategemma:4b` is the default translation provider; the model
+uses [Gemma Terms of Use](https://ai.google.dev/gemma/terms). The optional
+`qwen3:4b` model is Apache-2.0. Translation quality and hardware fit need testing
+on representative clips.
 Transcription and translation use replaceable provider interfaces. The target hardware is
 an Intel i5-8600K, GTX 1070 (8 GB VRAM), and 16 GB RAM; GPU use is not assumed.
 Model downloads and Ollama installation are explicit user actions.

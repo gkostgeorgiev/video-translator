@@ -4,7 +4,11 @@ import {
   benchmarkTranscription,
   type TranscriptionBenchmark,
 } from "../transcription/benchmark.js";
-import { createOllamaTranslationProvider, OLLAMA_MODEL } from "./ollama.js";
+import {
+  createOllamaTranslationProvider,
+  DEFAULT_OLLAMA_MODEL,
+  type OllamaModel,
+} from "./ollama.js";
 import type { TranslatedTranscript, TranslationProvider } from "./types.js";
 
 export interface TranslationBenchmark {
@@ -20,11 +24,14 @@ export async function benchmarkTranslation(
   dependencies: {
     transcribe?: typeof benchmarkTranscription;
     translator?: TranslationProvider;
+    model?: OllamaModel;
   } = {},
 ): Promise<TranslationBenchmark> {
   throwIfAborted(signal);
+  const model = dependencies.model ?? DEFAULT_OLLAMA_MODEL;
   const translator =
-    dependencies.translator ?? createOllamaTranslationProvider();
+    dependencies.translator ??
+    createOllamaTranslationProvider(undefined, model);
   await translator.checkAvailability(signal);
   throwIfAborted(signal);
   const transcription = await (
@@ -40,7 +47,7 @@ export async function benchmarkTranslation(
   return {
     transcription,
     translation,
-    translationModel: OLLAMA_MODEL,
+    translationModel: model,
     translationSeconds: (performance.now() - started) / 1000,
   };
 }

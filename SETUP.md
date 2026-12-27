@@ -175,16 +175,25 @@ file or video. The transcript and translation may be private.
    [Ollama's local-only instructions](https://docs.ollama.com/faq#how-do-i-disable-ollama-cloud-features).
    Changing a variable only in Git Bash does not affect an already running
    Ollama server.
-3. In Git Bash or PowerShell, download the local model once:
+3. In Git Bash or PowerShell, download the default local model once:
+
+   ```text
+   ollama pull translategemma:4b
+   ```
+
+   [TranslateGemma 4B](https://ollama.com/library/translategemma:4b) is about
+   3.3 GB and is subject to the [Gemma Terms of Use](https://ai.google.dev/gemma/terms).
+   Its quality and performance on your clips need to be tested.
+   Do not select a cloud model.
+
+   To try the optional Qwen model, also run:
 
    ```text
    ollama pull qwen3:4b
    ```
 
-   The [Ollama model page](https://ollama.com/library/qwen3:4b) lists
-   Q4_K_M, about 2.5 GB, and Apache-2.0. It is an initial candidate; real
-   Bulgarian quality, memory use and speed are not yet verified on the
-   target hardware. Do not select a cloud model.
+   [Qwen3 4B](https://ollama.com/library/qwen3:4b) is about 2.5 GB and
+   Apache-2.0 licensed.
 
 4. Ensure the Whisper model is installed as described above, then in **Git
    Bash**, from the project directory, set the path to your own short video
@@ -205,19 +214,31 @@ file or video. The transcript and translation may be private.
    npm run benchmark:translation -- "$VIDEO"
    ```
 
-   It connects only to `127.0.0.1:11434`, checks that `qwen3:4b` is a local
+   It connects only to `127.0.0.1:11434`, checks that `translategemma:4b` is a local
    GGUF model, and sends no audio to Ollama. It prints the original transcript
    and translated segments with their original timestamps, plus translation
    time. Output is not saved by the application; terminal logs can still retain
    it. Check the Bulgarian text and timestamps manually. A model can mistranslate,
    omit words, or struggle with segments that split sentences.
 
+   To run the same clip with Qwen instead, use:
+
+   ```bash
+   npm run benchmark:translation -- "$VIDEO" --model qwen3:4b
+   ```
+
+   The result's `translationModel` identifies the selected model. TranslateGemma
+   translates one segment per request using its recommended prompt, so it does
+   not have the surrounding segments as context and may take longer. Compare
+   both models' output against the video; no reference transcript is required.
+
 If Ollama is unavailable or the model is missing, the command reports the
 error before transcription. If translation fails or the model returns malformed
 or incomplete output, the benchmark fails instead of producing partial results.
 Ctrl+C requests cancellation; native Whisper inference must finish its current
-call before cleanup. Translation runs in bounded batches and a single Ollama
-request times out after five minutes.
+call before cleanup. Qwen translates in bounded batches; TranslateGemma
+translates segments individually. A single Ollama request times out after five
+minutes.
 
 ## Later phases
 

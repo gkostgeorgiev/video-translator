@@ -3,7 +3,15 @@ import type { Transcript, TranscriptSegment } from "../transcription/types.js";
 import { createOllamaRequest, type OllamaRequest } from "./ollama-http.js";
 import type { TranslatedSegment, TranslationProvider } from "./types.js";
 
-export const OLLAMA_MODEL = "qwen3:4b";
+export const QWEN_MODEL = "qwen3:4b";
+export const TRANSLATEGEMMA_MODEL = "translategemma:4b";
+export const DEFAULT_OLLAMA_MODEL = TRANSLATEGEMMA_MODEL;
+export type OllamaModel = typeof QWEN_MODEL | typeof TRANSLATEGEMMA_MODEL;
+
+export function isOllamaModel(value: string): value is OllamaModel {
+  return value === QWEN_MODEL || value === TRANSLATEGEMMA_MODEL;
+}
+
 const maxSegments = 8;
 const maxBatchCharacters = 2400;
 
@@ -65,26 +73,27 @@ function batches(segments: TranscriptSegment[]): TranscriptSegment[][] {
   return result;
 }
 
-function validateLocalModel(response: unknown): void {
+function validateLocalModel(response: unknown, model: OllamaModel): void {
+  const family = model === QWEN_MODEL ? "qwen3" : "gemma3";
   if (
     !isRecord(response) ||
     !isRecord(response.details) ||
     response.details.format !== "gguf" ||
-    response.details.family !== "qwen3" ||
+    response.details.family !== family ||
     response.remote_model ||
     response.remote_host
   ) {
     throw new Error(
-      "Expected a locally installed GGUF qwen3:4b model; cloud models are not supported",
+      `Expected a locally installed GGUF ${model} model with family ${family}; cloud models are not supported`,
     );
   }
 }
 
-function parseTranslations(response: unknown, count: number): string[] {
+function responseContent(response: unknown, model: OllamaModel): string {
   if (
     !isRecord(response) ||
     response.done !== true ||
-    (response.model !== undefined && response.model !== OLLAMA_MODEL) ||
+    (response.model !== undefined && response.model !== model) ||
     (response.done_reason !== undefined && response.done_reason !== "stop") ||
     !isRecord(response.message) ||
     response.message.role !== "assistant" ||
@@ -92,9 +101,14 @@ function parseTranslations(response: unknown, count: number): string[] {
   ) {
     throw new Error("Ollama returned an incomplete or invalid response");
   }
+  return response.message.content;
+}
+
+function parseTranslations(response: unknown, count: number): string[] {
+  const raw = responseContent(response, QWEN_MODEL);
   let content: unknown;
   try {
-    content = JSON.parse(response.message.content);
+    content = JSON.parse(raw);
   } catch (error) {
     throw new Error("Ollama returned invalid translation JSON", {
       cause: error,
@@ -124,12 +138,13 @@ function parseTranslations(response: unknown, count: number): string[] {
 
 export function createOllamaTranslationProvider(
   send: OllamaRequest = createOllamaRequest(),
+  model: OllamaModel = DEFAULT_OLLAMA_MODEL,
 ): TranslationProvider {
   async function checkAvailability(signal?: AbortSignal): Promise<void> {
     throwIfAborted(signal);
-    const model = await send("/api/show", { model: OLLAMA_MODEL }, signal);
+    const metadata = await send("/api/show", { model }, signal);
     throwIfAborted(signal);
-    validateLocalModel(model);
+    validateLocalModel(metadata, model);
   }
 
   return {
@@ -146,12 +161,50 @@ export function createOllamaTranslationProvider(
         };
       }
       await checkAvailability(signal);
+      if (model === TRANSLATEGEMMA_MODEL) {
+        for (const segment of transcript.segments) {
+          throwIfAborted(signal);
+          const response = await send(
+            "/api/chat",
+            {
+              model,
+              stream: false,
+              options: { temperature: 0, num_ctx: 4096, num_predict: 2048 },
+              messages: [
+                {
+                  role: "user",
+                  content: `You are a professional English (en) to Bulgarian (bg) translator. Your goal is to accurately convey the meaning and nuances of the original English text while adhering to Bulgarian grammar, vocabulary, and cultural sensitivities.
+Produce only the Bulgarian translation, without any additional explanations or commentary. Please translate the following English text into Bulgarian:
+
+
+${segment.text}`,
+                },
+              ],
+            },
+            signal,
+          );
+          throwIfAborted(signal);
+          const text = responseContent(response, model).trim();
+          if (!text) throw new Error("Ollama returned an empty translation");
+          translated.push({
+            startSeconds: segment.startSeconds,
+            endSeconds: segment.endSeconds,
+            sourceText: segment.text,
+            translatedText: text,
+          });
+        }
+        return {
+          sourceLanguage: "en",
+          targetLanguage: "bg",
+          segments: translated,
+        };
+      }
       for (const batch of batches(transcript.segments)) {
         throwIfAborted(signal);
         const response = await send(
           "/api/chat",
           {
-            model: OLLAMA_MODEL,
+            model,
             stream: false,
             think: false,
             options: { temperature: 0, num_ctx: 4096, num_predict: 2048 },

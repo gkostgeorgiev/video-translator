@@ -5,7 +5,11 @@ import { test, type TestContext } from "node:test";
 import type { Transcript } from "../src/transcription/types.js";
 import { benchmarkTranslation } from "../src/translation/benchmark.js";
 import { createOllamaRequest } from "../src/translation/ollama-http.js";
-import { createOllamaTranslationProvider } from "../src/translation/ollama.js";
+import {
+  createOllamaTranslationProvider,
+  QWEN_MODEL,
+  TRANSLATEGEMMA_MODEL,
+} from "../src/translation/ollama.js";
 
 const transcript: Transcript = {
   text: "Hello. How are you?",
@@ -58,7 +62,7 @@ test("translates batches locally and preserves each input segment and timestamp"
         text: `Превод ${id}`,
       })),
     );
-  });
+  }, QWEN_MODEL);
   const result = await provider.translate(many);
   assert.deepEqual(requests, ["/api/show", "/api/chat", "/api/chat"]);
   assert.equal(result.sourceLanguage, "en");
@@ -70,6 +74,104 @@ test("translates batches locally and preserves each input segment and timestamp"
     assert.equal(segment.endSeconds, index === 9 ? null : index + 1);
     assert.equal(segment.translatedText, `Превод ${index % 8}`);
   }
+});
+
+test("defaults to TranslateGemma and preserves each segment's timestamps", async () => {
+  const inputs: string[] = [];
+  const provider = createOllamaTranslationProvider(async (path, body) => {
+    assert.ok("model" in body && body.model === TRANSLATEGEMMA_MODEL);
+    if (path === "/api/show") {
+      return { details: { format: "gguf", family: "gemma3" } };
+    }
+    assert.ok("stream" in body && body.stream === false);
+    assert.ok(!("format" in body));
+    assert.ok("messages" in body && Array.isArray(body.messages));
+    assert.equal(body.messages.length, 1);
+    const message: unknown = body.messages[0];
+    assert.ok(message && typeof message === "object" && "role" in message);
+    assert.equal(message.role, "user");
+    assert.ok("content" in message && typeof message.content === "string");
+    assert.match(message.content, /English \(en\) to Bulgarian \(bg\)/);
+    inputs.push(message.content);
+    return {
+      model: TRANSLATEGEMMA_MODEL,
+      done: true,
+      done_reason: "stop",
+      message: {
+        role: "assistant",
+        content: inputs.length === 1 ? " Здравей. " : " Как си? ",
+      },
+    };
+  });
+  const result = await provider.translate(transcript);
+  assert.ok(inputs[0]?.endsWith("\n\n\nHello."));
+  assert.ok(inputs[1]?.endsWith("\n\n\nHow are you?"));
+  assert.deepEqual(result.segments, [
+    {
+      sourceText: "Hello.",
+      translatedText: "Здравей.",
+      startSeconds: 0,
+      endSeconds: 1,
+    },
+    {
+      sourceText: "How are you?",
+      translatedText: "Как си?",
+      startSeconds: 1,
+      endSeconds: null,
+    },
+  ]);
+});
+
+test("TranslateGemma rejects incorrect metadata and incomplete or empty responses", async () => {
+  const responses: unknown[] = [
+    { done: false },
+    {
+      done: true,
+      done_reason: "length",
+      message: { role: "assistant", content: "x" },
+    },
+    {
+      done: true,
+      model: "qwen3:4b",
+      message: { role: "assistant", content: "x" },
+    },
+    { done: true, message: { role: "assistant", content: " " } },
+  ];
+  const wrongFamily = createOllamaTranslationProvider(
+    async () => localModel,
+    TRANSLATEGEMMA_MODEL,
+  );
+  await assert.rejects(wrongFamily.translate(transcript), /locally installed/);
+  for (const response of responses) {
+    const provider = createOllamaTranslationProvider(
+      async (path) =>
+        path === "/api/show"
+          ? { details: { format: "gguf", family: "gemma3" } }
+          : response,
+      TRANSLATEGEMMA_MODEL,
+    );
+    await assert.rejects(provider.translate(transcript));
+  }
+});
+
+test("TranslateGemma stops before the next segment when cancellation is requested", async () => {
+  const controller = new AbortController();
+  let chats = 0;
+  const provider = createOllamaTranslationProvider(async (path) => {
+    if (path === "/api/show") {
+      return { details: { format: "gguf", family: "gemma3" } };
+    }
+    chats++;
+    controller.abort();
+    return {
+      done: true,
+      message: { role: "assistant", content: "Здравей." },
+    };
+  }, TRANSLATEGEMMA_MODEL);
+  await assert.rejects(provider.translate(transcript, controller.signal), {
+    name: "AbortError",
+  });
+  assert.equal(chats, 1);
 });
 
 test("rejects malformed transcript data before contacting Ollama", async () => {
@@ -112,7 +214,7 @@ test("rejects nonlocal model metadata before sending transcript", async () => {
     const provider = createOllamaTranslationProvider(async () => {
       calls++;
       return model;
-    });
+    }, QWEN_MODEL);
     await assert.rejects(provider.translate(transcript), /locally installed/);
     assert.equal(calls, 1);
   }
@@ -140,8 +242,9 @@ test("rejects truncated, malformed, missing, reordered or empty translations", a
     ]),
   ];
   for (const response of invalid) {
-    const provider = createOllamaTranslationProvider(async (path) =>
-      path === "/api/show" ? localModel : response,
+    const provider = createOllamaTranslationProvider(
+      async (path) => (path === "/api/show" ? localModel : response),
+      QWEN_MODEL,
     );
     await assert.rejects(provider.translate(transcript));
   }
@@ -161,6 +264,7 @@ test("cancellation prevents further requests and rejects in-progress translation
         { id: 1, text: "Как си?" },
       ]);
     },
+    QWEN_MODEL,
   );
   await assert.rejects(provider.translate(transcript, controller.signal), {
     name: "AbortError",
@@ -186,7 +290,7 @@ test("respects the character limit and stops when a later batch fails", async ()
     chats++;
     if (chats === 2) throw new Error("model failed");
     return reply([{ id: 0, text: "превод" }]);
-  });
+  }, QWEN_MODEL);
   await assert.rejects(provider.translate(source), /model failed/);
   assert.equal(chats, 2);
 });
@@ -242,7 +346,7 @@ test("HTTP adapter rejects missing models, invalid JSON and oversized responses"
     }
   });
   const send = createOllamaRequest(port);
-  await assert.rejects(send("/api/show", {}), /pull qwen3:4b/);
+  await assert.rejects(send("/api/show", {}), /pull the selected model/);
   await assert.rejects(send("/api/chat", {}), /invalid JSON/);
   await assert.rejects(send("/api/chat", {}), /size limit/);
 });
@@ -324,8 +428,35 @@ test("benchmark checks Ollama before transcribing and passes through the transla
   });
   assert.equal(transcribed, true);
   assert.equal(result.translation, translation);
-  assert.equal(result.translationModel, "qwen3:4b");
+  assert.equal(result.translationModel, TRANSLATEGEMMA_MODEL);
   assert.ok(result.translationSeconds >= 0);
+});
+
+test("benchmark reports the selected translation model", async () => {
+  const result = await benchmarkTranslation("clip.mp4", undefined, {
+    model: QWEN_MODEL,
+    translator: {
+      async checkAvailability() {},
+      async translate() {
+        return { sourceLanguage: "en", targetLanguage: "bg", segments: [] };
+      },
+    },
+    async transcribe() {
+      return {
+        model: "whisper",
+        revision: "test",
+        device: "cpu",
+        dtype: "q8",
+        audioDurationSeconds: 2,
+        modelLoadSeconds: 1,
+        inferenceSeconds: 1,
+        realTimeFactor: 0.5,
+        peakProcessRssMiB: 1,
+        transcript,
+      };
+    },
+  });
+  assert.equal(result.translationModel, QWEN_MODEL);
 });
 
 test("benchmark integrates the provider with a loopback Ollama-compatible server", async (t) => {
@@ -352,7 +483,11 @@ test("benchmark integrates the provider with a loopback Ollama-compatible server
     });
   });
   const result = await benchmarkTranslation("clip.mp4", undefined, {
-    translator: createOllamaTranslationProvider(createOllamaRequest(port)),
+    model: QWEN_MODEL,
+    translator: createOllamaTranslationProvider(
+      createOllamaRequest(port),
+      QWEN_MODEL,
+    ),
     async transcribe() {
       return {
         model: "whisper",

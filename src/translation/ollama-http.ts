@@ -64,7 +64,7 @@ export function createOllamaRequest(port = 11434): OllamaRequest {
                 reject(
                   new Error(
                     res.statusCode === 404 && path === "/api/show"
-                      ? "Ollama model not found; pull qwen3:4b locally first"
+                      ? "Ollama model not found; pull the selected model locally first"
                       : `Ollama request failed with HTTP ${res.statusCode}`,
                   ),
                 );

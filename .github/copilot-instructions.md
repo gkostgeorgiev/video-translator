@@ -18,8 +18,9 @@ The target is Windows 11 with i5-8600K, GTX 1070 (8 GB VRAM), and 16 GB RAM.
 Node.js LTS, FFmpeg/FFprobe, VS Code, and Git are already installed. Do not assume
 GPU use. Use strict TypeScript, npm, ESM/NodeNext, and FFmpeg/FFprobe. The initial
 transcription candidate is quantised CPU-capable Transformers.js/Whisper; the
-translation candidate is Ollama's local HTTP API with Qwen3 4B, subject to
-verification of hardware fit and Bulgarian quality. Keep both
+translation provider uses Ollama's local HTTP API with TranslateGemma 4B by
+default and Qwen3 4B as an option, subject to verification of hardware fit and
+Bulgarian quality. Keep both
 behind replaceable provider interfaces. Do not install Ollama or download models
 in the foundation phase.
 
@@ -33,8 +34,9 @@ Current progress: the Phase 1 media adapter detects FFmpeg/FFprobe, inspects
 local video and extracts validated temporary audio. Phase 2 is complete: a
 replaceable CPU-only Transformers.js/Whisper provider and a transcription
 benchmark are implemented. Phase 3 is in progress: a replaceable local Ollama
-provider translates English transcript segments to Bulgarian using `qwen3:4b`,
-and a separate benchmark exercises both stages. Model downloads are explicit;
+provider translates English transcript segments to Bulgarian using
+`translategemma:4b` by default or `qwen3:4b` optionally, and a separate
+benchmark exercises both stages. Model downloads are explicit;
 inference stays local. Callbacks must cooperate with cancellation; native
 Whisper inference cannot be interrupted mid-call. The main CLI remains
 help-only; subtitles and rendering are not implemented. See README.md and
